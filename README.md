@@ -1,17 +1,27 @@
-# GemMatch · 宝石消除实训
+# GemMatch · 分组进度
 
-用 Visual Studio 2022 打开 GemMatch.sln，选择 x64，按 Ctrl+F5。当前 main.cpp 展示随机棋盘并检查三连及可用交换。为兼容本机工具链，工程暂未生成调试符号。
+各组在自己的分支提交。主分支暂时只放导航和协作说明。点“本组改动”可以查看相对主分支新增的文件。
 
-## 分工与提交
+| 组员 | 当前任务 | 本组改动 |
+| --- | --- | --- |
+| [A](https://github.com/climberkk/GemMatch/tree/dev-A) | 棋盘初始化、交换、三连标记、死局检测 | [查看 A](https://github.com/climberkk/GemMatch/compare/main...dev-A) |
+| [B](https://github.com/climberkk/GemMatch/tree/dev-B) | 消除、连锁、关卡结算与计分 | [查看 B](https://github.com/climberkk/GemMatch/compare/main...dev-B) |
+| [C](https://github.com/climberkk/GemMatch/tree/dev-C) | Qt 棋盘界面与动画 | [查看 C](https://github.com/climberkk/GemMatch/compare/main...dev-C) |
+| [D](https://github.com/climberkk/GemMatch/tree/dev-D) | 独立开发 | [查看 D](https://github.com/climberkk/GemMatch/compare/main...dev-D) |
 
-首次克隆后，按分工切换到 dev-A、dev-B、dev-C 或 dev-D。每次开发前先提交当前改动，再运行 git fetch origin 和 git merge origin/main。只提交自己模块的源码，推送到个人分支后向 main 发起 Pull Request。合并前确认工程能编译、运行。组长负责 main.cpp 和工程配置。独立测试的 main 函数不要加入公共工程。
+## 同步自己的分支
 
-## A 模块
+先保存并提交手头的修改。以 B 为例，执行 git fetch origin、git switch dev-B、git pull --ff-only。若有分歧，保留本地改动并联系组长。只提交自己的模块。
 
-包含 A.h 并将 A.cpp 加入工程。主程序设置一次随机种子，分配并释放 8 行、每行 8 格的 int** graph。坐标先行后列，下标 0～7。0 是空位，宝石为 1～6。
+## B 模块本地联调
 
-- InitGraph(graph) 生成没有三连且至少存在一步有效交换的棋盘。
-- Isnum(n) 检查下标。Isneighbor(r1,c1,r2,c2) 判断合法坐标是否上下左右相邻。
-- 只在棋盘已填满且没有三连时调用 Swap(graph,r1,c1,r2,c2) 和 HasMove(graph)。交换成功保留结果，失败自动还原。HasMove 不改变棋盘。
-- FindMatch(graph) 只判断是否存在三连。FindMatch(graph,mark) 会先清空再标记所有命中位置，调用方提供已分配的 bool** mark，包含 8 个有效行指针，每行 8 格。
-- 交换成功后，循环调用 FindMatch(graph,mark)，每轮统一消除标记位置、下落、补充。无三连时再检测死局。
+final_pro.h 需要 A.h。先在仓库根目录执行以下 PowerShell 命令，将 A 模块提取到本地依赖目录。该目录已被 Git 忽略。
+
+~~~powershell
+git fetch origin dev-A
+New-Item -ItemType Directory -Force .local-A | Out-Null
+git archive --format=zip -o .local-A/module.zip origin/dev-A A.h A.cpp
+Expand-Archive .local-A/module.zip .local-A -Force
+~~~
+
+在本地测试工程中将 .local-A 加入 C++ 附加包含目录，同时编译 .local-A/A.cpp 和 final_pro.cpp，使用自己的测试入口。A 模块更新后可重复执行。合并阶段统一接入正式源码。
