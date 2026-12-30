@@ -3,6 +3,8 @@
 #include "../animation/Playback.h"
 #include "../effects/Effects.h"
 #include "../audio/Sound.h"
+#include "FrameMeter.h"
+#include "Navigation.h"
 #include <QElapsedTimer>
 #include <QWidget>
 #include <QTimer>
@@ -22,12 +24,32 @@ class GameWindow : public QWidget {
 
   private:
     friend class WindowTest;
+    friend class FrameTest;
     std::unique_ptr<Game> normal, script;
     Game &engine() { return demo ? *script : *normal; }
     Playback anim;
     Effects effects;
     Sound sound;
-    bool demo = false, rules = false, finished = false;
+    QSettings prefs{QSettings::IniFormat, QSettings::UserScope, "GemMatch", "StarGems"};
+    Profile profile;
+    FrameMeter meter;
+    Page page = Page::Home;
+    Panel panel = Panel::None;
+    int level = 1, preview = 1;
+    double entrance = 0;
+    bool demo = false, armed = false, submitted = false, manualShuffle = false;
+    std::array<bool, ItemCount> spent{};
+    QString player;
+    void enter(Page next);
+    void begin(int number, bool scripted = false);
+    void openRank();
+    void pressPanel();
+    void toggleSound();
+    void save();
+    void drawMenu(QPainter &);
+    void drawMap(QPainter &);
+    void drawPanel(QPainter &);
+    void useItem(Item item, Cell at = {});
     Cell selected, hover;
     QPointF mouse{-1, -1};
     QPixmap sky, stones[7], shines[7];

@@ -1,8 +1,8 @@
 #pragma once
-#include "../common/Game.h"
 #include <QPainter>
-
+#include "../ui/Navigation.h"
 namespace gems::overlay {
-inline const QRectF accept{490, 534, 220, 56};
-void draw(QPainter &p, const State &s, bool rules, bool demo, QPointF mouse);
+void frame(QPainter &p, const QString &title);
+void rules(QPainter &p, bool demo, QPointF mouse);
+void stars(QPainter &p, QPointF center, int count, double size);
 } // namespace gems::overlay

@@ -104,11 +104,13 @@ void GameWindow::drawBoard(QPainter &p) {
             p.setPen(QColor(119, 148, 233, 36));
             p.setBrush(Qt::NoBrush);
             p.drawRect(box);
-            bool hot = !anim.busy() && hover == cell;
+            bool hot = !anim.busy() && panel == Panel::None && hover == cell;
             bool marked =
                 !anim.busy() && suggestion && (cell == suggestion->first || cell == suggestion->second);
             if (hot)
                 p.fillRect(box, QColor(155, 200, 255, 35));
+            if (armed && hover.valid() && std::abs(hover.r - r) <= 1 && std::abs(hover.c - c) <= 1)
+                p.fillRect(box, QColor(255, 95, 35, 110));
             if (swap && (cell == a || cell == b))
                 continue;
             double k = selected == cell ? 1.07 + .025 * std::sin(seconds * 6) : (hot ? 1.06 : 1);
@@ -141,13 +143,17 @@ void GameWindow::drawBoard(QPainter &p) {
                     center(m.from) + (center(m.to) - center(m.from)) * f * f - QPointF(0, bounce));
     }
     p.restore();
-    if (messageTime > 0 || (demo && !anim.busy() && !finished)) {
+    if (messageTime > 0 || armed || (demo && !anim.busy() && panel == Panel::None)) {
         p.save();
         QRectF box(24, 761, 372, 34);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(7, 14, 38, 172));
         p.drawRoundedRect(box, 12, 12);
-        text(p, box, messageTime > 0 ? message : QString("交换两颗高亮宝石，或按空格演示"), 17, light);
+        text(p, box,
+             armed             ? "点击爆破中心，按 Esc 取消"
+             : messageTime > 0 ? message
+                               : QString("交换两颗高亮宝石，或按空格演示"),
+             17, light);
         p.restore();
     }
 }

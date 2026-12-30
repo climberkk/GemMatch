@@ -21,6 +21,20 @@ void Playback::play(Cell a, Cell b, Turn data) {
     enter(Exchange, 235);
 }
 
+void Playback::playItem(Turn data) {
+    if (busy())
+        return;
+    if (data.rounds.empty() && !data.shuffled) {
+        reset(data.finalState);
+        return;
+    }
+    turn = std::move(data);
+    index = 0;
+    if (scored())
+        enter(Clear, 335);
+    else
+        enter(Shuffle, 380);
+}
 const std::vector<Motion> &Playback::motions() const {
     return phase == Fall ? round().fall : round().spawn;
 }

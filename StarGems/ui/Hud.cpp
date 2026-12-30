@@ -26,7 +26,8 @@ void GameWindow::drawHud(QPainter &p) {
     star(p, {0, 0}, 21, gold);
     p.restore();
     text(p, {10, 113, 400, 83}, "星夜鎏金", 78, metal(-70, 0), "STKaiti", true, 2);
-    text(p, {10, 203, 400, 41}, demo ? "固 定 演 示" : "第 1 关", 25, light, "STZhongsong");
+    text(p, {10, 203, 400, 41}, demo ? "固 定 演 示" : QString("第 %1 关").arg(level), 25, light,
+         "STZhongsong");
     QLinearGradient line(49, 0, 371, 0);
     line.setColorAt(0, Qt::transparent);
     line.setColorAt(.5, gold);
@@ -55,12 +56,27 @@ void GameWindow::drawHud(QPainter &p) {
     glow(p, {348, 425}, 23, QColor(255, 188, 53, 180));
     star(p, {348, 425}, 18, gold);
     text(p, {35, 442, 350, 38}, QString("目标  %1").arg(anim.shown.target), 22, light, "STZhongsong");
-    caption(518, "剩余步数");
-    text(p, {20, 539, 380, 70}, QString::number(anim.shown.steps), 60, white, "Cambria", true);
+    text(p, {48, 480, 165, 63}, "剩余步数", 25, gold, "STZhongsong");
+    text(p, {216, 476, 139, 68}, QString::number(anim.shown.steps), 49, white, "Cambria", true);
+    p.setPen(QPen(light, 4, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(91, 32, 91, 50);
+    p.drawLine(102, 32, 102, 50);
+#ifdef STAR_TEAM
+    button(p, nav::rankHud, "排行榜", nav::rankHud.contains(mouse));
+    if (!demo) {
+        const char *names[] = {"炸弹", "刷新", "加步"};
+        for (int i = 0; i < ItemCount; ++i) {
+            p.setOpacity(spent[i] ? .43 : 1);
+            button(p, nav::items[i], spent[i] ? "已用" : names[i], nav::items[i].contains(mouse),
+                   armed && i == Bomb);
+        }
+        p.setOpacity(1);
+    }
+#endif
     button(p, help, "规则", help.contains(mouse));
     button(p, hint, "提示", hint.contains(mouse));
     button(p, reset, "重开", reset.contains(mouse));
-    button(p, mode, demo ? "返回自由挑战" : "固定演示", mode.contains(mouse));
+    button(p, mode, "暂停 / 菜单", mode.contains(mouse));
     p.setPen(QPen(light, 2, Qt::SolidLine, Qt::RoundCap));
     p.setBrush(QColor(4, 13, 45, 150));
     if (speaker.contains(mouse))

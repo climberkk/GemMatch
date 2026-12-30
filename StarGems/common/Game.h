@@ -8,6 +8,13 @@
 // 0 空格，1 红圆，2 绿方，3 黄菱，4 蓝水滴，5 紫三角，6 橙六边。
 namespace gems {
 constexpr int N = 8;
+constexpr int baseScore[] = {0, 10, 10, 10, 15, 15, 20};
+enum Item {
+    Bomb,
+    Refresh,
+    ExtraSteps,
+    ItemCount
+};
 using Board = std::array<std::array<int, N>, N>;
 struct Cell {
     int r = -1, c = -1;
@@ -22,7 +29,7 @@ enum class Result {
 };
 struct State {
     Board board{};
-    int score = 0, steps = 18, target = 2000;
+    int score = 0, steps = 30, target = 1000;
     Result result = Result::Playing;
 };
 struct Motion {
@@ -42,7 +49,8 @@ struct Turn {
 class Game {
   public:
     virtual ~Game() = default;
-    virtual State start() = 0;
+    virtual State start(int level = 1) = 0;
+    virtual bool useItem(Item, Cell, Turn &) { return false; }
     virtual Turn swap(Cell a, Cell b) = 0;
     virtual std::optional<Pair> hint() const { return {}; }
 };

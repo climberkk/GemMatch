@@ -5,6 +5,11 @@
 #include <QApplication>
 #include <QMouseEvent>
 #include <QFile>
+#include <QTemporaryDir>
+#include <QKeyEvent>
+#ifdef STAR_TEAM
+#include <QDialog>
+#endif
 #include <QFontDatabase>
 #include <QThread>
 #include <QMediaDevices>
@@ -46,8 +51,13 @@ static void replay(State before, Pair move, const Turn &t) {
     while (p.busy()) {
         CHECK(++guard < 5000);
         CHECK(p.shown.result == Result::Playing);
-        if (p.phase == Playback::Clear)
+        if (p.phase == Playback::Clear) {
             CHECK(MockGame::matches(p.shown.board) == p.round().clear);
+            int value = 0;
+            for (auto c : p.round().clear)
+                value += before.target == 630 ? 30 : baseScore[p.shown.board[c.r][c.c]];
+            CHECK(p.round().points == value * int(p.index + 1));
+        }
         if (p.phase == Playback::Rest && p.index + 1 == t.rounds.size() && !t.shuffled) {
             CHECK(p.shown.board == t.finalState.board);
             CHECK(p.shown.score == t.finalState.score);
@@ -57,10 +67,12 @@ static void replay(State before, Pair move, const Turn &t) {
     CHECK(p.shown.board == t.finalState.board && p.shown.result == t.finalState.result);
 }
 static void games() {
-    MockGame g(false, 48);
+    std::srand(48);
+    auto game = makeGame();
+    auto &g = *game;
     int total = 0, wins = 0, losses = 0;
     for (int i = 0; i < 100; ++i) {
-        auto s = g.start();
+        auto s = g.start(1 + i % 3);
         while (s.result == Result::Playing) {
             CHECK(MockGame::matches(s.board).empty());
             auto h = g.hint();
@@ -68,10 +80,7 @@ static void games() {
             CHECK(g.swap({0, 0}, {7, 7}).finalState.board == s.board);
             auto t = g.swap(h->first, h->second);
             CHECK(t.finalState.steps == s.steps - 1);
-            int points = s.score, n = 0;
-            for (auto &r : t.rounds)
-                points += int(r.clear.size()) * 30 * (++n);
-            CHECK(t.finalState.score == points);
+
             replay(s, *h, t);
             s = t.finalState;
             ++total;
@@ -91,7 +100,7 @@ class WindowTest {
   public:
     static void run() {
         using namespace layout;
-        GameWindow w(std::make_unique<MockGame>(false, 133), true, true);
+        GameWindow w(makeGame(), false, true);
         w.timer.stop();
         w.setAttribute(Qt::WA_DontShowOnScreen);
         w.resize(1200, 800);
@@ -120,7 +129,32 @@ class WindowTest {
         CHECK(!w.sky.isNull());
         for (auto name : {"tap", "swap", "back", "clear", "chain", "land", "win", "lose", "lake"})
             CHECK(QFile(QString(":/art/%1.wav").arg(name)).size() > 1000);
-        CHECK(w.anim.shown.steps == 1);
+        CHECK(w.page == Page::Home);
+        auto key = [&](int k) {
+            QKeyEvent evt(QEvent::KeyPress, k, Qt::NoModifier);
+            QApplication::sendEvent(&w, &evt);
+        };
+        w.tick(720);
+        capture("home");
+        press(nav::settings.center());
+        press(nav::row(1).center());
+        CHECK(!w.profile.shake);
+        press(nav::row(2).center());
+        CHECK(w.profile.showFps);
+        capture("settings");
+        key(Qt::Key_F3);
+        press(nav::row(1).center());
+        press(nav::accept.center());
+        press(nav::map.center());
+        CHECK(w.page == Page::Map);
+        capture("map");
+        press(nav::node(2).center());
+        press(nav::begin.center());
+        key(Qt::Key_Return);
+        CHECK(w.page == Page::Map && w.preview == 3);
+        press(nav::back.center());
+        press(nav::demoButton.center());
+        CHECK(w.demo && w.anim.shown.steps == 1);
         auto initial = w.anim.shown;
         cell(0, 0);
         cell(0, 0);
@@ -137,13 +171,20 @@ class WindowTest {
         cell(4, 3);
         CHECK(w.anim.phase == Playback::Exchange);
         press(reset.center());
+        w.tick(80);
         press(mode.center());
+        CHECK(w.panel == Panel::Pause);
+        auto u = w.anim.progress();
+        w.tick(500);
+        CHECK(u == w.anim.progress());
+        capture("pause");
+        press(nav::row(0).center());
         cell(0, 0);
         cell(0, 1);
         CHECK(w.demo && w.anim.phase == Playback::Exchange && !w.selected.valid());
         bool hit[8]{};
         for (int n = 0; w.anim.busy(); ++n) {
-            CHECK(n < 500 && !w.finished);
+            CHECK(n < 500 && w.panel != Panel::Result);
             hit[w.anim.phase] = true;
             if (w.anim.phase == Playback::Clear && w.anim.index == 2 && w.anim.progress() > .68 &&
                 w.anim.progress() < .73)
@@ -151,18 +192,21 @@ class WindowTest {
             w.tick(16);
         }
         CHECK(hit[Playback::Clear] && hit[Playback::Spawn] && hit[Playback::Fall]);
-        CHECK(w.finished && w.score == 630 && w.anim.shown.steps == 0 &&
+        CHECK(w.panel == Panel::Result && w.score == 630 && w.anim.shown.steps == 0 &&
               w.anim.shown.result == Result::Win);
         capture("result");
-        press(overlay::accept.center());
-        CHECK(!w.finished && w.anim.shown.board == initial.board);
+        CHECK(w.profile.unlocked() == 1 && w.profile.best[0] == 0);
+        press(nav::primary.center());
+        CHECK(w.panel == Panel::None && w.anim.shown.board == initial.board);
         press(mode.center());
-        CHECK(!w.demo && w.anim.shown.steps == 18);
+        press(nav::row(3).center());
+        press(nav::start.center());
+        CHECK(!w.demo && w.anim.shown.steps == 30);
         press(help.center());
         cell(0, 0);
-        CHECK(w.rules && !w.selected.valid());
-        press(overlay::accept.center());
-        CHECK(!w.rules);
+        CHECK(w.panel == Panel::Rules && !w.selected.valid());
+        capture("rules");
+        press(nav::accept.center());
         cell(3, 3);
         capture("play");
         w.resize(980, 560);
@@ -172,17 +216,91 @@ class WindowTest {
         press(center(a));
         press(center(b));
         drain();
-        CHECK(w.anim.shown.score > 0 && w.anim.shown.steps == 17);
-        press(mode.center());
-        cell(4, 3);
-        cell(3, 3);
+        CHECK(w.anim.shown.score > 0 && w.anim.shown.steps == 29);
+#ifdef STAR_TEAM
+        press(nav::items[ExtraSteps].center());
+        press(nav::items[ExtraSteps].center());
+        CHECK(w.anim.shown.steps == 32);
+        press(nav::items[Refresh].center());
         drain();
-        CHECK(w.finished);
+        CHECK(w.spent[Refresh] && w.anim.shown.steps == 32);
+        press(nav::items[Bomb].center());
+        cell(0, 0);
+        CHECK(w.anim.round().clear.size() == 4);
+        drain();
+        CHECK(w.spent[Bomb] && w.anim.shown.steps == 32);
+        bool opened = false;
+        QTimer::singleShot(100, [&]() {
+            auto dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (dlg) {
+                opened = true;
+                dlg->reject();
+            }
+        });
+        press(nav::rankHud.center());
+        CHECK(opened);
+#endif
+        w.resize(1200, 800);
+        key(Qt::Key_R);
+        CHECK(!w.spent[Bomb] && w.anim.shown.steps == 30);
+        bool sawLoss = false;
+        for (int number = 1; number <= levelCount; ++number) {
+            int attempts = 0;
+            do {
+                CHECK(++attempts < 40);
+                CHECK(w.level == number && w.panel == Panel::None);
+                CHECK(w.anim.shown.steps == levelInfo(number).steps &&
+                      w.anim.shown.target == levelInfo(number).target);
+                while (w.panel != Panel::Result) {
+                    auto advice = w.engine().hint();
+                    CHECK(advice);
+                    press(center(advice->first));
+                    press(center(advice->second));
+                    drain();
+                }
+                if (w.anim.shown.result == Result::Win)
+                    break;
+                CHECK(w.profile.unlocked() == number);
+                if (!sawLoss)
+                    capture("lose");
+                sawLoss = true;
+                press(nav::primary.center());
+            } while (true);
+            CHECK(w.profile.unlocked() == std::min(3, number + 1));
+            if (number == 1)
+                capture("win");
+            if (number == 3)
+                capture("final");
+            press(nav::primary.center());
+        }
+        CHECK(w.page == Page::Map);
+        capture("completed");
+        Profile restored;
+        restored.load(w.prefs);
+        CHECK(restored.stars == w.profile.stars && restored.best == w.profile.best &&
+              restored.stars[2] > 0);
+        auto before = restored;
+        State low;
+        low.result = Result::Lose;
+        restored.record(1, low);
+        CHECK(restored.best == before.best && restored.stars == before.stars);
+        State star;
+        star.result = Result::Win;
+        star.steps = 2;
+        CHECK(earnedStars(star, 1) == 1);
+        star.steps = 3;
+        CHECK(earnedStars(star, 1) == 2);
+        star.steps = 9;
+        CHECK(earnedStars(star, 1) == 3);
+        std::puts("Menu, locks, pause, transitions and progress passed.");
     }
 };
 } // namespace gems
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    QTemporaryDir temp;
+    CHECK(temp.isValid());
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temp.path());
     gems::audioCheck();
     gems::games();
     gems::MockGame demo(true, 1);

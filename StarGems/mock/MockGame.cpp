@@ -1,4 +1,5 @@
 #include "MockGame.h"
+#include "../common/Campaign.h"
 #include <algorithm>
 #include <cmath>
 
@@ -74,14 +75,18 @@ void MockGame::newBoard() {
     } while (!hint());
 }
 
-State MockGame::start() {
+State MockGame::start(int level) {
     s = State{};
     if (fixed) {
         s.board = demoBoard;
         s.steps = 1;
         s.target = 630;
-    } else
+    } else {
+        const auto spec = levelInfo(level);
+        s.steps = spec.steps;
+        s.target = spec.target;
         newBoard();
+    }
     return s;
 }
 
@@ -101,7 +106,8 @@ Turn MockGame::swap(Cell a, Cell b) {
         round.clear = fixed ? clears[i] : matches(board);
         if (round.clear.empty())
             break;
-        round.points = int(round.clear.size()) * 30 * (i + 1);
+        for (auto p : round.clear)
+            round.points += (fixed ? 30 : baseScore[board[p.r][p.c]]) * (i + 1);
         s.score += round.points;
         for (auto p : round.clear)
             board[p.r][p.c] = 0;

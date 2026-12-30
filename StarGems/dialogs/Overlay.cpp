@@ -1,34 +1,59 @@
 #include "Overlay.h"
 #include "../ui/Art.h"
-
 namespace gems::overlay {
-// 临时绘制的规则与结算层，整合时可替换为组员 4 的窗口。
-void draw(QPainter &p, const State &s, bool rules, bool demo, QPointF mouse) {
-    using namespace art;
+using namespace art;
+void stars(QPainter &p, QPointF center, int count, double size) {
     p.save();
-    p.fillRect(QRectF(-3000, -3000, 6000, 6000), QColor(0, 3, 20, 180));
-    p.setBrush(QColor("#0d1939"));
-    p.setPen(QPen(metal(174, 626), 2));
-    p.drawRoundedRect(QRectF(294, 174, 612, 452), 24, 24);
-    star(p, {600, 215}, 20, gold);
-    QString title = rules ? "游戏规则" : (s.result == Result::Win ? "挑战成功" : "步数用尽");
-    text(p, {305, 238, 590, 68}, title, 45, light, "STZhongsong");
-    QStringList lines;
-    if (rules && demo)
-        lines = {"点击第 4 行第 4 列的红宝石，再点它下方的蓝宝石。",
-                 "连续三轮消除，依次获得 90、180、360 分。", "其他交换会回退，演示结束后可以重播。"};
-    else if (rules)
-        lines = {"依次点击上下或左右相邻的宝石交换位置。", "横向或纵向连成三个及以上即可消除。",
-                 "每颗 30 分，乘以本次交换中的连锁轮数。", "无效交换不扣步，达到目标分数即可过关。"};
-    else
-        lines = {QString("本局得分    %1     /     %2").arg(s.score).arg(s.target),
-                 QString("剩余步数    %1").arg(s.steps),
-                 demo ? "三轮连锁已完成"
-                      : (s.result == Result::Win ? "已达到目标分数" : "再试一次，寻找连锁机会")};
-    for (int i = 0; i < lines.size(); ++i)
-        text(p, {308., 408. + (i - lines.size() * .5) * 46, 584., 46.}, lines[i], 20);
-    button(p, accept, rules ? "我知道了" : (demo ? "再次演示" : "再来一局"), accept.contains(mouse),
-           true);
+    for (int i = 0; i < 3; ++i) {
+        auto c = center + QPointF((i - 1) * size * 2.7, i == 1 ? -size * .27 : 0);
+        if (i < count)
+            glow(p, c, size * 1.9, QColor(255, 187, 38, 125));
+        QPolygonF poly;
+        for (int j = 0; j < 10; ++j) {
+            double a = j * .62831853, rad = size * (j % 2 ? .44 : 1.);
+            poly << c + QPointF(std::sin(a) * rad, -std::cos(a) * rad);
+        }
+        p.setPen(QPen(i < count ? light : QColor("#999fb8"), 1.4));
+        p.setBrush(i < count ? QBrush(metal(c.y() - size, c.y() + size)) : QBrush(QColor("#202b45")));
+        p.drawPolygon(poly);
+    }
     p.restore();
+}
+void frame(QPainter &p, const QString &title) {
+    p.save();
+    p.fillRect(QRectF(-3000, -3000, 6000, 6000), QColor(0, 3, 20, 184));
+    QLinearGradient g(0, 148, 0, 652);
+    g.setColorAt(0, QColor("#192858"));
+    g.setColorAt(1, QColor("#080f29"));
+    p.setBrush(g);
+    p.setPen(QPen(metal(148, 652), 2));
+    p.drawRoundedRect(QRectF(279, 145, 642, 510), 24, 24);
+    p.setPen(QColor(230, 191, 118, 90));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(287, 153, 626, 494), 18, 18);
+    star(p, {600, 145}, 22, gold);
+    text(p, {303, 188, 594, 55}, title, 42, light, "STZhongsong");
+    p.drawLine(395, 265, 805, 265);
+    star(p, {600, 265}, 9);
+    p.restore();
+}
+void rules(QPainter &p, bool demo, QPointF mouse) {
+    frame(p, demo ? "固定演示" : "游戏规则");
+    QStringList rows;
+    if (demo)
+        rows = {"点击第 4 行第 4 列的红宝石和正下方的蓝水滴。", "按空格也能触发同一个交换。",
+                "三轮连锁依次获得 90、180 和 360 分。", "演示不会改变闯关进度或写入排行榜。"};
+    else {
+        rows = {"依次点击上下或左右相邻的宝石进行交换。", "横向或纵向连成至少三颗即可消除，失败不扣步。",
+                "红、绿、黄每颗 10 分，蓝、紫 15 分，橙 20 分。",
+                "每轮基础分乘连锁轮数，结束后按目标分结算。",
+                "过关得一星，剩余步数达 10% 和 30% 各加一星。"};
+#ifdef STAR_TEAM
+        rows << "炸弹清除周围九格，刷新换盘，加步增加 3 步。";
+#endif
+    }
+    for (int i = 0; i < rows.size(); ++i)
+        text(p, {293., 412. + (i - (rows.size() - 1) * .5) * 42, 614, 34}, rows[i], 20);
+    button(p, nav::accept, "我知道了", nav::accept.contains(mouse), true);
 }
 } // namespace gems::overlay
