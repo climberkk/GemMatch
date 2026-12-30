@@ -49,8 +49,9 @@ void GameWindow::openRank() {
     if (anim.busy() || (panel != Panel::None && panel != Panel::Result))
         return;
     armed = false;
-    int pts = (panel == Panel::Result && !demo && !submitted) ? anim.shown.score : -1;
-    if (showRanking(this, pts, player))
+    const State *result = panel == Panel::Result && !demo && !submitted ? &anim.shown : nullptr;
+    int board = page == Page::Map ? preview : page == Page::Home ? profile.unlocked() : level;
+    if (showRanking(this, board, result, player))
         submitted = true;
     clock.restart();
     update();

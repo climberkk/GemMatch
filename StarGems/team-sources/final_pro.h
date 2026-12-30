@@ -2,6 +2,7 @@
 #define FINAL_PRO_H
 
 #include "A.h"
+#include "../common/Rules.h"
 #include <vector>
 
 constexpr int EMPTY = 0;
@@ -58,8 +59,8 @@ struct RoundEvent
 struct GameData
 {
     int score = 0;              // 当前分数
-    int steps = 30;             // 剩余步数
-    int targetScore = 1000;     // 目标分数
+    int steps = gems::levels[0].steps;             // 剩余步数
+    int targetScore = gems::levels[0].target;     // 目标分数
     int level = 1;              // 当前关卡
     GameState state = Playing;  // 当前游戏状态
     std::vector<RoundEvent> rounds;  // 最近一次操作的各轮记录，按消除顺序保存
@@ -72,7 +73,7 @@ void drop(int **graph, RoundEvent& event);
 //宝石补位算法
 void fill(int** graph, RoundEvent& event);
 // 各种宝石对应的分值
-const int gemScore[Kind + 1] = {0, 10, 10, 10, 15, 15, 20};
+static_assert(std::size(gems::baseScore) == Kind + 1);
 // 计算本轮消除得分
 int calculate(int** graph, bool mark[Max][Max], int combo);
 void chain(int** graph, GameData& data);

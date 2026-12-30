@@ -3,10 +3,6 @@
 #include <memory>
 
 namespace gems {
-constexpr int levelCount = 3;
-struct Level {
-    int steps, target;
-};
 Level levelInfo(int level);
 std::unique_ptr<Game> makeGame();
 inline int earnedStars(const State &s, int level) {

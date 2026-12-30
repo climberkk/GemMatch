@@ -1,4 +1,5 @@
 #pragma once
+#include "Rules.h"
 #include <array>
 #include <optional>
 #include <utility>
@@ -8,7 +9,7 @@
 // 0 空格，1 红小熊猫，2 绿青蛙，3 黄小鸡，4 蓝海豹，5 紫猫咪，6 橙老虎。
 namespace gems {
 constexpr int N = 8;
-constexpr int baseScore[] = {0, 10, 10, 10, 15, 15, 20};
+
 enum Item {
     Bomb,
     Refresh,
@@ -29,7 +30,7 @@ enum class Result {
 };
 struct State {
     Board board{};
-    int score = 0, steps = 30, target = 1000;
+    int score = 0, steps = levels[0].steps, target = levels[0].target;
     Result result = Result::Playing;
 };
 struct Motion {

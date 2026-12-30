@@ -9,6 +9,12 @@
 #include <QKeyEvent>
 #ifdef STAR_TEAM
 #include <QDialog>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTableWidget>
+#include "Ranking.h"
+#include "../team-sources/final_pro.h"
 #endif
 #include <QFontDatabase>
 #include <QThread>
@@ -71,6 +77,7 @@ static void games() {
     auto game = makeGame();
     auto &g = *game;
     int total = 0, wins = 0, losses = 0;
+    size_t longest = 0;
     for (int i = 0; i < 100; ++i) {
         auto s = g.start(1 + i % 3);
         while (s.result == Result::Playing) {
@@ -81,6 +88,7 @@ static void games() {
             auto t = g.swap(h->first, h->second);
             CHECK(t.finalState.steps == s.steps - 1);
 
+            longest = std::max(longest, t.rounds.size());
             replay(s, *h, t);
             s = t.finalState;
             ++total;
@@ -94,8 +102,95 @@ static void games() {
         }
     }
     CHECK(wins > 0 && losses > 0);
+    std::printf("Longest chain checked: %zu rounds\n", longest);
     std::printf("%d turns, %d wins, %d losses\n", total, wins, losses);
 }
+#ifdef STAR_TEAM
+static void teamChecks(const QString &dir) {
+    Board board{};
+    int *rows[N];
+    bool mark[N][N]{};
+    bool *mask[N];
+    for (int i = 0; i < N; ++i) {
+        rows[i] = board[i].data();
+        mask[i] = mark[i];
+    }
+    // T、L、十字与相邻的异色三连应各自独立，交点只计一次。
+    for (Cell p : {Cell{0,0}, {0,1}, {0,2}, {1,1}, {2,1},
+                   {0,5}, {1,5}, {2,5}, {2,6}, {2,7},
+                   {4,2}, {5,2}, {6,2}, {5,1}, {5,3}})
+        board[p.r][p.c] = 1;
+    for (int i = 0; i < 3; ++i)
+        board[7][i] = 2;
+    CHECK(FindGroups(rows, mask) == 4);
+    int count = 0;
+    for (auto &line : mark)
+        for (bool hit : line)
+            count += hit;
+    CHECK(count == 18);
+    board = {};
+    CHECK(FindGroups(rows, mask) == 0 && !mask[0][0]);
+
+    auto game = makeGame();
+    State state;
+    for (int i = 0; i < 10; ++i) {
+        state = game->start(1);
+        CHECK(state.score == 0 && state.steps == levels[0].steps && game->hint());
+    }
+    // 相同的无效交换可重复，直到仅剩最后一步。
+    Pair miss{};
+    bool found = false;
+    for (int r = 0; r < N && !found; ++r)
+        for (int c = 1; c < N; ++c) {
+            auto copy = state.board;
+            std::swap(copy[r][c-1], copy[r][c]);
+            if (MockGame::matches(copy).empty()) {
+                miss = {{r,c-1},{r,c}};
+                found = true;
+                break;
+            }
+        }
+    CHECK(found);
+    for (int n = state.steps - 1; n >= 1; --n) {
+        state = game->swap(miss.first, miss.second).finalState;
+        CHECK(state.steps == n && state.result == Result::Playing);
+    }
+    Turn item;
+    CHECK(game->useItem(Bomb, {0,0}, item));
+    CHECK(item.finalState.steps == 1 && !item.rounds.empty() && item.rounds.front().clear.size() == 4);
+    CHECK(!game->useItem(Bomb, {0,0}, item));
+    GameData data;
+    data.steps = 0;
+    data.score = data.targetScore;
+    checkState(data);
+    CHECK(data.state == Win);
+
+    Ranking list;
+    CHECK(list.insert("A", 1200, 3) == 1);
+    CHECK(list.insert("B", 1200, 5) == 1);
+    CHECK(list.insert("C", 1200, 5) == 2);
+    CHECK(list.insert(" ", 1234, 1) == -1);
+    for (int i = 0; i < 7; ++i)
+        CHECK(list.insert("D", 1100, 2) == 4 + i);
+    CHECK(list.insert("E", 1050, 20) == 0);
+    CHECK(list.insert("F", 1250, 0) == 1 && list.count == 10);
+    QString path = dir + "/test.json";
+    CHECK(list.save(path));
+    Ranking copy;
+    CHECK(copy.load(path) && copy.count == 10 && copy.rows[1].name == "B" && copy.rows[1].steps == 5);
+    QFile bad(path);
+    CHECK(bad.open(QIODevice::WriteOnly));
+    bad.write("[{");
+    bad.close();
+    CHECK(!copy.load(path) && copy.count == 10);
+    QFile old(dir + "/scores.json");
+    CHECK(old.open(QIODevice::WriteOnly));
+    old.write(R"([{"name":"Old","score":900}])");
+    old.close();
+    CHECK(copy.load(old.fileName(), true) && copy.rows[0].score == 900);
+}
+#endif
+
 class WindowTest {
   public:
     static void run() {
@@ -224,6 +319,35 @@ class WindowTest {
         }
         CHECK(w.panel==Panel::Result && w.anim.shown.result==Result::Lose);
         capture("miss_end");
+#ifdef STAR_TEAM
+        auto checkBoard = [&](bool canSubmit) {
+            bool visited = false;
+            QTimer::singleShot(50, [&]() {
+                auto dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                CHECK(dlg);
+                auto submit = dlg->findChild<QPushButton *>("submit");
+                CHECK(bool(submit) == canSubmit);
+                auto boards = dlg->findChild<QComboBox *>();
+                auto table = dlg->findChild<QTableWidget *>();
+                CHECK(boards && table && boards->currentData().toInt() == 1);
+                if (submit) {
+                    dlg->findChild<QLineEdit *>("nickname")->setText("Test");
+                    submit->click();
+                    CHECK(table->rowCount() == 1);
+                    CHECK(table->item(0, 3)->text().toInt() == w.anim.shown.steps);
+                }
+                boards->setCurrentIndex(1);
+                CHECK(table->rowCount() == 0);
+                boards->setCurrentIndex(levelCount);
+                CHECK(table->rowCount() == 1 && table->item(0, 1)->text() == "Old");
+                visited = true;
+                dlg->reject();
+            });
+            press(nav::submit.center());
+            CHECK(visited);
+        };
+        checkBoard(false);
+#endif
         press(nav::primary.center());
         CHECK(w.panel==Panel::None && w.anim.shown.steps==30);
         press(help.center());
@@ -293,6 +417,13 @@ class WindowTest {
             CHECK(w.profile.unlocked() == std::min(3, number + 1));
             if (number == 1)
                 capture("win");
+#ifdef STAR_TEAM
+            if (number == 1) {
+                checkBoard(true);
+                CHECK(w.submitted);
+                checkBoard(false);
+            }
+#endif
             if (number == 3)
                 capture("final");
             press(nav::primary.center());
@@ -325,6 +456,10 @@ int main(int argc, char **argv) {
     QTemporaryDir temp;
     CHECK(temp.isValid());
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temp.path());
+#ifdef STAR_TEAM
+    CHECK(qputenv("GEM_SCORE_DIR", temp.path().toUtf8()));
+    gems::teamChecks(temp.path());
+#endif
     gems::audioCheck();
     gems::games();
     gems::MockGame demo(true, 1);

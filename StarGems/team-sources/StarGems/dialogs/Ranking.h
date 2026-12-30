@@ -7,16 +7,18 @@ namespace gems {
 struct Entry {
     QString name;
     int score = 0;
+    int steps = 0;
 };
 struct Ranking {
     static constexpr int limit = 10;
     Entry rows[limit];
     int count = 0;
-    int insert(QString name, int score);
-    bool load(const QString &path);
+    int insert(QString name, int score, int steps);
+    bool load(const QString &path, bool legacy = false);
     bool save(const QString &path) const;
 };
 
-// score 为负时只查看。返回 true 表示这一局已经成功提交。
-bool showRanking(QWidget *parent, int score, QString &player);
+struct State;
+// 仅传入正式关卡结算状态时允许提交通关成绩。
+bool showRanking(QWidget *parent, int level, const State *result, QString &player);
 }

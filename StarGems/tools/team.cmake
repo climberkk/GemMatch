@@ -1,19 +1,11 @@
-# 在构建目录中提取固定版本。不会切换工作分支或覆盖工作区。
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/team-sources/A.h")
+# 只使用整合版随附的接口，避免旧分支缺少 FindGroups 或 RoundEvent::groups。
 set(deps "${CMAKE_CURRENT_SOURCE_DIR}/team-sources")
-else()
-find_package(Git REQUIRED)
-set(deps "${CMAKE_CURRENT_BINARY_DIR}/team")
-file(MAKE_DIRECTORY "${deps}")
-function(export_files ref)
-    execute_process(COMMAND "${GIT_EXECUTABLE}" archive --format=zip "-o" "${deps}/${ref}.zip" "${ref}" ${ARGN}
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.." COMMAND_ERROR_IS_FATAL ANY)
-    file(ARCHIVE_EXTRACT INPUT "${deps}/${ref}.zip" DESTINATION "${deps}")
-endfunction()
-export_files(98a929dfa7d45d771a5bb0ecd7e06fc0d0a9c6d4 A.cpp A.h)
-export_files(fbe0aa54861d0accd3cc23de8be1a6ba668f7dd0 final_pro.h final_pro.cpp)
-export_files(d46c0dd4126df163108af06a8b04817529723222 StarGems/dialogs/Ranking.h StarGems/dialogs/Ranking.cpp StarGems/dialogs/rankdialog.ui)
-endif()
+foreach(source IN ITEMS A.cpp A.h final_pro.cpp final_pro.h
+        StarGems/dialogs/Ranking.cpp StarGems/dialogs/Ranking.h StarGems/dialogs/rankdialog.ui)
+    if(NOT EXISTS "${deps}/${source}")
+        message(FATAL_ERROR "Missing team-sources/${source}. Restore team-sources from the same revision or use -DSTAR_TEAM=OFF for mock mode.")
+    endif()
+endforeach()
 target_sources(GameUI PRIVATE "${deps}/A.cpp" "${deps}/final_pro.cpp" "${deps}/StarGems/dialogs/Ranking.cpp" "${deps}/StarGems/dialogs/rankdialog.ui")
 target_include_directories(GameUI PRIVATE "${deps}" "${deps}/StarGems/dialogs")
 set_target_properties(GameUI PROPERTIES AUTOUIC ON)

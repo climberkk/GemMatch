@@ -9,15 +9,7 @@ namespace gems {
 Level levelInfo(int level) {
     if (level < 1 || level > levelCount)
         throw std::out_of_range("level");
-#ifdef STAR_TEAM
-    GameData d;
-    if (!loadLevel(level, d))
-        throw std::logic_error("loadLevel failed");
-    return {d.steps, d.targetScore};
-#else
-    static constexpr Level fallback[] = {{30, 1000}, {25, 1500}, {20, 2000}};
-    return fallback[level - 1];
-#endif
+    return levels[level - 1];
 }
 
 #ifdef STAR_TEAM

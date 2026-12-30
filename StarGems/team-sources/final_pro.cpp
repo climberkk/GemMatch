@@ -100,7 +100,7 @@ int calculate(int** graph, bool mark[Max][Max],int combo){
         for(int j=0;j<Max;j++){
             //判断当前位置是否需要消除
             if(mark[i][j]){
-                scores+=gemScore[graph[i][j]];
+                scores+=gems::baseScore[graph[i][j]];
             }
         }
     }
@@ -190,27 +190,11 @@ bool processMove(int** graph, int x1, int y1,
 bool loadLevel(int level, GameData& data)
 {
     // 根据关卡设置剩余步数和目标分数
-    switch(level)
-    {
-    case 1:
-        data.steps = 30;
-        data.targetScore = 1000;
-        break;
-
-    case 2:
-        data.steps = 25;
-        data.targetScore = 1500;
-        break;
-
-    case 3:
-        data.steps = 20;
-        data.targetScore = 2000;
-        break;
-
-    default:
-        // 关卡编号不合法
+    if (level < 1 || level > gems::levelCount)
         return false;
-    }
+    const auto spec = gems::levels[level - 1];
+    data.steps = spec.steps;
+    data.targetScore = spec.target;
 
     // 更新当前关卡
     data.level = level;
@@ -238,4 +222,3 @@ bool resetGame(int** graph, int level, GameData& data)
 
     return true;
 }
-
