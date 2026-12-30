@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>RankDialog</class>
+ <widget class="QDialog" name="RankDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>450</width>
+    <height>490</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>本地排行榜</string>
+  </property>
+  <property name="styleSheet">
+   <string>QMainWindow,QDialog {background:#101329}
+      QLabel {color:#edf3ff;font-size:15px}
+      QPushButton,QLineEdit {background:#292742;color:#f6f8ff;border:1px solid #807052;border-radius:9px;padding:10px;font-size:15px}
+      QPushButton:hover {background:#354c79}
+      QPushButton:pressed {background:#415c8f}
+      QPushButton#primary {background:#f9ce78;color:#10223a;font-weight:bold}
+      QPushButton#primary:hover {background:#ffe8af}
+ QCheckBox { color:white; font-size:14px }
+ QTableWidget { background:#192541; color:#edf3ff; border:0; alternate-background-color:#223150; font-size:15px }
+ QHeaderView::section {background:#304162;color:#ffe8af;padding:7px;border:none}
+ QLabel#title {color:#f9ce78;font-size:25px;font-weight:bold}
+ QLabel#msg,QLabel#subtitle {color:#afc7ea;font-size:14px}
+ QLabel#score {font-size:38px;font-weight:bold}
+</string>
+  </property>
+  <layout class="QVBoxLayout" name="content">
+   <property name="spacing">
+    <number>18</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="title">
+     <property name="text">
+      <string>本地排行榜</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="subtitle">
+     <property name="text">
+      <string>单局最高分   /   TOP 10</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTableWidget" name="scores">
+     <property name="alternatingRowColors">
+      <bool>true</bool>
+     </property>
+     <property name="showGrid">
+      <bool>false</bool>
+     </property>
+     <attribute name="verticalHeaderVisible">
+      <bool>false</bool>
+     </attribute>
+     <column>
+      <property name="text">
+       <string>排名</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>玩家</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>得分</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="primary">
+     <property name="text">
+      <string>知道了</string>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
