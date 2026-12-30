@@ -1,27 +1,31 @@
-# GemMatch · 分组进度
+# 星夜鎏金 · 雪山动物版
 
-各组在自己的分支提交。主分支暂时只放导航和协作说明。点“本组改动”可以查看相对主分支新增的文件。
+本分支包含可离线编译的四人整合工程。进入 [StarGems](StarGems/) 查看操作说明和源码。使用 Qt Creator 打开 StarGems/CMakeLists.txt，选择 Qt 6.12 MinGW 64 位，启用 Widgets、Multimedia 和 STAR_TEAM。
 
-| 组员 | 当前任务 | 本组改动 |
+## 试玩规则
+
+- 正式关卡每次上下左右相邻交换都扣 1 步。没有三连则原位回退，分数不变，最后一步等动画结束再结算。
+- 单击、改选、取消和提示不扣步。固定演示允许误操作，按空格播放连锁。
+- 主菜单按回车开始，C 选关，D 固定演示。游戏中 H 提示、P 暂停、R 重开、F1 规则、L 排行榜。
+- 过关后解锁下一关，保存最高分和星级。每次自然消除使用 BFS 统计同色连通组数。
+
+## 分工与版本
+
+| 分支 | 模块 | 整合基线 |
 | --- | --- | --- |
-| [A](https://github.com/climberkk/GemMatch/tree/dev-A) | 棋盘初始化、交换、三连标记、死局检测 | [查看 A](https://github.com/climberkk/GemMatch/compare/main...dev-A) |
-| [B](https://github.com/climberkk/GemMatch/tree/dev-B) | 消除、连锁、关卡结算与计分 | [查看 B](https://github.com/climberkk/GemMatch/compare/main...dev-B) |
-| [C](https://github.com/climberkk/GemMatch/tree/dev-C) | Qt 棋盘界面与动画 | [查看 C](https://github.com/climberkk/GemMatch/compare/main...dev-C) |
-| [D](https://github.com/climberkk/GemMatch/tree/dev-D) | 独立开发 | [查看 D](https://github.com/climberkk/GemMatch/compare/main...dev-D) |
+| [A](https://github.com/climberkk/GemMatch/tree/dev-A) | 初始化、交换、BFS 分组和死局检测 | 906eb25 |
+| [B](https://github.com/climberkk/GemMatch/tree/dev-B) | 消除、计分和关卡 | fbe0aa5 |
+| [C](https://github.com/climberkk/GemMatch/tree/dev-C) | 雪山界面、动画和关卡导航 | 1730afe |
+| [D](https://github.com/climberkk/GemMatch/tree/dev-D) | 排行榜及道具设计 | d46c0dd |
 
-## 同步自己的分支
+整合版在 StarGems/team-sources 中保留 A、B 和排行榜依赖。计步与分组适配也在此目录中，请勿直接用旧版覆盖。个人分支独立维护，联调时核对差异后再同步。
 
-先保存并提交手头的修改。以 B 为例，执行 git fetch origin、git switch dev-B、git pull --ff-only。若有分歧，保留本地改动并联系组长。只提交自己的模块。
+## 编译和测试
 
-## B 模块本地联调
+在配置好 Qt 的终端中执行以下命令。
 
-final_pro.h 需要 A.h。先在仓库根目录执行以下 PowerShell 命令，将 A 模块提取到本地依赖目录。该目录已被 Git 忽略。
-
-~~~powershell
-git fetch origin dev-A
-New-Item -ItemType Directory -Force .local-A | Out-Null
-git archive --format=zip -o .local-A/module.zip origin/dev-A A.h A.cpp
-Expand-Archive .local-A/module.zip .local-A -Force
+~~~sh
+cmake -S StarGems -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTAR_TEAM=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
 ~~~
-
-在本地测试工程中将 .local-A 加入 C++ 附加包含目录，同时编译 .local-A/A.cpp 和 final_pro.cpp，使用自己的测试入口。A 模块更新后可重复执行。合并阶段统一接入正式源码。

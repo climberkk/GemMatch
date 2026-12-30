@@ -40,6 +40,7 @@ struct Round {
     std::vector<Cell> clear;
     std::vector<Motion> fall, spawn;
     int points = 0;
+    int groups = 0;
 };
 struct Turn {
     std::vector<Round> rounds; // 空表示无效交换，UI 播放原路返回

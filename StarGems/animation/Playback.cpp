@@ -63,10 +63,10 @@ bool Playback::advance(int ms) {
     switch (phase) {
     case Exchange:
         std::swap(b[a.r][a.c], b[z.r][z.c]);
+        shown.steps = turn.finalState.steps;
         if (!scored())
             enter(Return, 215);
         else {
-            shown.steps = turn.finalState.steps;
             enter(Clear, 335);
         }
         break;

@@ -134,6 +134,8 @@ Turn MockGame::swap(Cell a, Cell b) {
     }
     if (t.rounds.empty()) {
         s = t.finalState;
+        if (!fixed && --s.steps == 0) s.result = Result::Lose;
+        t.finalState = s;
         return t;
     }
     --s.steps;

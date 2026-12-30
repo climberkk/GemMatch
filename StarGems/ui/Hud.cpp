@@ -41,7 +41,11 @@ void GameWindow::drawHud(QPainter &p) {
         star(p, {210. - offset, double(y)}, 5);
         star(p, {210. + offset, double(y)}, 5);
     };
-    caption(296, "得分");
+    if (!demo && (anim.phase == Playback::Clear || anim.phase == Playback::Fall ||
+                  anim.phase == Playback::Spawn) && anim.round().groups > 0)
+        caption(296, QString("本轮消除 %1 组").arg(anim.round().groups));
+    else
+        caption(296, "得分");
     text(p, {15, 315, 390, 85}, QString::number(qRound(score)), 72, white, "Cambria", true);
     QRectF bar(63, 417, 294, 16);
     p.setPen(QPen(gold, 1.6));

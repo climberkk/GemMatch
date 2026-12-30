@@ -2,4 +2,3 @@ build*/
 *.user
 .qtcreator/
 *.user.*
-team-sources/

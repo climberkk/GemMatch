@@ -109,7 +109,7 @@ void GameWindow::transition(Playback::Phase previous) {
         sound.play(Sound::Land);
     if (anim.phase == P::Idle) {
         if (previous == P::Return)
-            toast(demo ? "请交换标记的两只小动物" : "未形成三连，步数不变");
+            toast(demo ? "请交换标记的两只小动物" : "未形成三连，已回退  ·  −1 步");
         if (previous == P::Shuffle)
             toast(manualShuffle ? "棋盘已刷新" : "无可用交换，已重新排布");
         manualShuffle = false;

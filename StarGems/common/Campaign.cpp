@@ -40,6 +40,7 @@ class TeamGame final : public Game {
         for (const auto &e : data.rounds) {
             Round r;
             r.points = e.scoreAdded;
+            r.groups = e.groups;
             for (int i = 0; i < e.eliminateCount; ++i)
                 r.clear.push_back({e.eliminated[i].row, e.eliminated[i].col});
             auto motion = [](const MoveEvent &m) {
@@ -70,8 +71,10 @@ class TeamGame final : public Game {
         return s;
     }
     Turn swap(Cell a, Cell b) override {
-        if (!processMove(rows, a.r, a.c, b.r, b.c, data))
+        if (!processMove(rows, a.r, a.c, b.r, b.c, data)) {
+            synchronize();
             return {{}, s};
+        }
         return collect();
     }
     std::optional<Pair> hint() const override {
@@ -103,9 +106,10 @@ class TeamGame final : public Game {
                 for (int c = 0; c < N; ++c)
                     mark[r][c] = std::abs(r - at.r) <= 1 && std::abs(c - at.c) <= 1;
             }
-            int multiplier = 1;
+            int multiplier = 1, groups = 0;
             do {
                 RoundEvent event{};
+                event.groups = groups;
                 event.combo = multiplier++;
                 event.scoreAdded = calculate(rows, mark, event.combo);
                 data.score += event.scoreAdded;
@@ -113,7 +117,7 @@ class TeamGame final : public Game {
                 drop(rows, event);
                 fill(rows, event);
                 data.rounds.push_back(event);
-            } while (FindMatch(rows, ptr));
+            } while ((groups = FindGroups(rows, ptr)) > 0);
         } else if (item == ExtraSteps)
             data.steps += 3;
         else

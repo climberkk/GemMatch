@@ -203,6 +203,29 @@ class WindowTest {
         press(nav::row(3).center());
         press(nav::start.center());
         CHECK(!w.demo && w.anim.shown.steps == 30);
+        // 非相邻只切换选中。寻找一次不会三连的相邻交换，重复直到耗尽步数。
+        cell(0,0); cell(7,7); cell(7,7);
+        CHECK(!w.anim.busy() && w.anim.shown.steps==30);
+        auto stable=w.anim.shown.board;
+        int row=-1, col=-1;
+        for(int i=0;i<N && row<0;i++) for(int j=0;j<N-1;j++){
+            auto copy=stable;
+            std::swap(copy[i][j],copy[i][j+1]);
+            if (MockGame::matches(copy).empty() && copy!=stable) {row=i;col=j;break;}
+        }
+        CHECK(row>=0);
+        for(int left=29;left>=0;--left){
+            cell(row,col);cell(row,col+1);
+            w.tick(235);
+            CHECK(w.anim.phase==Playback::Return && w.anim.shown.steps==left && w.panel==Panel::None);
+            drain();
+            CHECK(w.anim.shown.steps==left && w.anim.shown.board==stable && w.anim.shown.score==0);
+            if(left==29) capture("miss");
+        }
+        CHECK(w.panel==Panel::Result && w.anim.shown.result==Result::Lose);
+        capture("miss_end");
+        press(nav::primary.center());
+        CHECK(w.panel==Panel::None && w.anim.shown.steps==30);
         press(help.center());
         cell(0, 0);
         CHECK(w.panel == Panel::Rules && !w.selected.valid());
