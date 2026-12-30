@@ -3,27 +3,28 @@
 #include <QPainterPath>
 #include <cmath>
 namespace art {
-inline const QColor gold("#ffdb91"), light("#fff4c9"), white("#f6f7ff");
-inline QLinearGradient metal(double top, double bottom) {
-    QLinearGradient g(0, top, 0, bottom);
-    g.setColorAt(0, "#fff9cf");
-    g.setColorAt(.35, "#ffdb87");
-    g.setColorAt(.60, "#d79140");
-    g.setColorAt(.84, "#fff1aa");
-    g.setColorAt(1, "#f9bf65");
-    return g;
+inline const QColor blush("#ffd5cc"), light("#fff6ee"), white("#fffdf9");
+inline void glass(QPainter &p, QRectF r, double radius, int opacity = 188) {
+    p.save();
+    QLinearGradient tint(r.topLeft(), r.bottomRight());
+    tint.setColorAt(0, QColor(57, 56, 78, opacity));
+    tint.setColorAt(1, QColor(24, 35, 55, opacity));
+    p.setBrush(tint);
+    p.setPen(QPen(QColor(255, 248, 243, 68), 1));
+    p.drawRoundedRect(r, radius, radius);
+    p.restore();
 }
 inline void text(QPainter &p, QRectF box, const QString &s, int size, QBrush color = white,
-                 QString face = "Microsoft YaHei", bool bold = false, double spacing = 0) {
+                 QString face = "Microsoft YaHei", bool bold = false, double spacing = 0, bool italic = false) {
     QFont f(face);
     f.setPixelSize(size);
     f.setBold(bold);
+    f.setItalic(italic);
     f.setLetterSpacing(QFont::AbsoluteSpacing, spacing);
     QPainterPath path;
     path.addText(0, 0, f, s);
     p.save();
     p.translate(box.center() - path.boundingRect().center());
-    p.fillPath(path.translated(0, 2), QColor(0, 3, 24, 175));
     p.fillPath(path, color);
     p.restore();
 }
@@ -52,16 +53,12 @@ inline void glow(QPainter &p, QPointF c, double radius, QColor col) {
 }
 inline void button(QPainter &p, QRectF rect, const QString &label, bool hover, bool accent = false) {
     p.save();
-    p.setPen(QPen(metal(rect.top(), rect.bottom()), 1.6));
-    QLinearGradient g(0, rect.top(), 0, rect.bottom());
-    g.setColorAt(0, hover ? "#394984" : "#1a2a55");
-    g.setColorAt(1, "#08112b");
-    p.setBrush(accent ? metal(rect.top(), rect.bottom()) : g);
-    p.drawRoundedRect(rect, 11, 11);
-    p.setPen(QColor(255, 231, 174, hover ? 210 : 65));
-    p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(rect.adjusted(4, 4, -4, -4), 8, 8);
-    text(p, rect, label, 20, accent ? QColor("#172043") : light, "Microsoft YaHei", false, 1);
+    const double corner = rect.height() / 2;
+    p.setPen(accent ? QPen(Qt::NoPen) : QPen(QColor(255, 255, 255, hover ? 165 : 65), 1));
+    p.setBrush(accent ? (hover ? white : blush) : QColor(225, 228, 250, hover ? 72 : 27));
+    p.drawRoundedRect(rect, corner, corner);
+    text(p, rect, label, rect.height() >= 60 ? 21 : 17, accent ? QColor("#352f42") : white,
+         "Microsoft YaHei", accent, 1);
     p.restore();
 }
 } // namespace art

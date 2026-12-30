@@ -17,8 +17,8 @@ void GameWindow::loadArt() {
     QImage atlas(":/art/animals.png");
     int w = atlas.width() / 3, h = atlas.height() / 2;
     for (int i = 0; i < 6; ++i) {
-        // 一张透明纹理图含六个独立方格。载入时缓存，避免每帧解码。
-        QImage tile = atlas.copy(i % 3 * w, i / 3 * h, w, h);
+        // 4 号小蓝鲸使用独立素材，其余头像仍取自原图集。
+        QImage tile = i == 3 ? QImage(":/art/whale.png") : atlas.copy(i % 3 * w, i / 3 * h, w, h);
         stones[i + 1] =
             QPixmap::fromImage(tile.scaled(240, 240, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         shines[i + 1] = stones[i + 1];
@@ -34,7 +34,7 @@ void GameWindow::drawGem(QPainter &p, int gem, QPointF c, double scale, double s
     static constexpr double sizes[] = {0, 78, 80, 78, 76, 77, 77};
     const double d = sizes[gem] * scale;
     // 各头像在图集方格中的视觉中心有少许偏差，按原始 512 像素换算。
-    static const QPointF offsets[] = {{}, {10, 23}, {0, 24}, {-11, 8}, {9, 8}, {-1, 0}, {-7, 1}};
+    static const QPointF offsets[] = {{}, {10, 23}, {0, 24}, {-11, 8}, {}, {-1, 0}, {-7, 1}};
     c -= offsets[gem] * (d / 512.);
     QRectF r(c.x() - d / 2, c.y() - d / 2, d, d);
     p.drawPixmap(r, stones[gem], stones[gem].rect());
@@ -50,37 +50,15 @@ void GameWindow::drawGem(QPainter &p, int gem, QPointF c, double scale, double s
     }
 }
 static void frame(QPainter &p) {
-    p.save();
-    p.setBrush(QColor(9, 16, 45, 236));
-    p.setPen(QPen(metal(25, 775), 2.7));
-    p.drawRoundedRect(grid.adjusted(-16, -16, 16, 16), 26, 26);
-    p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QColor("#b78952"), 1));
-    p.drawRoundedRect(grid.adjusted(-10, -10, 10, 10), 18, 18);
-    for (int i = 0; i < 4; ++i) {
-        p.save();
-        p.translate(grid.center());
-        p.rotate(i * 90);
-        p.translate(-360, -360);
-        p.setPen(QPen(gold, 1.7));
-        p.setBrush(QColor("#101937"));
-        QPainterPath corner;
-        corner.moveTo(-16, 77);
-        corner.cubicTo(-11, 15, 14, -10, 77, -16);
-        corner.quadTo(-9, -9, -16, 77);
-        p.drawPath(corner);
-        p.drawEllipse(QPointF(-8, -8), 18, 18);
-        star(p, {-8, -8}, 21, gold);
-        star(p, {2, 2}, 5);
-        p.restore();
-    }
-    p.restore();
+    glass(p, grid.adjusted(-15, -15, 15, 15), 26, 66);
 }
 static void focus(QPainter &p, QPointF c, bool selected, double t) {
     p.save();
     p.translate(c);
-    QColor col = selected ? QColor("#ffce57") : QColor("#8deaff");
+    QColor col = selected ? blush : QColor("#8deaff");
     p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(12, 18, 40, 155), 5));
+    p.drawRoundedRect(QRectF(-41, -41, 82, 82), 5, 5);
     for (int i = 5; i >= 1; --i) {
         col.setAlpha(i == 1 ? 245 : 15 + int(10 * std::sin(t * 5)));
         p.setPen(QPen(col, 2.5 * i));
@@ -96,7 +74,7 @@ void GameWindow::drawBoard(QPainter &p) {
     frame(p);
     p.save();
     p.setClipRect(grid);
-    p.fillRect(grid, QColor("#080f2b"));
+    // 只给格子叠加半透明底色，保留背景照片和动物原本的颜色。
     auto phase = anim.phase;
     const auto [a, b] = anim.pair;
     double u = anim.progress();
@@ -109,8 +87,8 @@ void GameWindow::drawBoard(QPainter &p) {
             Cell cell{r, c};
             QPointF pos = center(cell);
             QRectF box(pos.x() - 45, pos.y() - 45, 90, 90);
-            p.fillRect(box, (r + c) % 2 ? QColor("#101a39") : QColor("#0b1330"));
-            p.setPen(QColor(119, 148, 233, 36));
+            p.fillRect(box, (r + c) % 2 ? QColor(225, 231, 255, 18) : QColor(13, 21, 49, 32));
+            p.setPen(QColor(255, 255, 255, 32));
             p.setBrush(Qt::NoBrush);
             p.drawRect(box);
             bool hot = !anim.busy() && panel == Panel::None && hover == cell;

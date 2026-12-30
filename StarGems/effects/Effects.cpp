@@ -76,11 +76,11 @@ void Effects::draw(QPainter &p) const {
         p.translate(v.pos - QPointF(0, v.age * 92));
         p.setOpacity(std::min(1., (.96 - v.age) * 3.5));
         art::glow(p, {0, -15}, 109, QColor(9, 8, 34, 245));
-        art::text(p, {-110, -35, 220, 66}, QString("+%1").arg(v.points), 58, art::light, "Georgia",
+        art::text(p, {-110, -35, 220, 66}, QString("+%1").arg(v.points), 58, art::light, "Segoe UI",
                   true);
         if (v.chain > 1)
-            art::text(p, {-120, -77, 240, 45}, QString("COMBO × %1").arg(v.chain), 32, art::gold,
-                      "Georgia", true);
+            art::text(p, {-120, -77, 240, 45}, QString("COMBO × %1").arg(v.chain), 32, art::blush,
+                      "Segoe UI", true);
         p.restore();
     }
 }

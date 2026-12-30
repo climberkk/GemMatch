@@ -11,7 +11,7 @@ namespace gems {
 using namespace layout;
 GameWindow::GameWindow(std::unique_ptr<Game> game, bool isDemo, bool silent)
     : normal(std::move(game)), script(std::make_unique<MockGame>(true)), demo(isDemo) {
-    setWindowTitle("星夜鎏金");
+    setWindowTitle("山野伙伴 · Alpine Pals");
     setMouseTracking(true);
     setMinimumSize(750, 500);
     setAttribute(Qt::WA_OpaquePaintEvent);
@@ -183,16 +183,21 @@ void GameWindow::drawBackdrop(QPainter &p) {
         if (page == Page::Home) {
             shade.setColorAt(0, QColor(3, 10, 39, 65));
             shade.setColorAt(.37, QColor(3, 10, 39, 12));
-            shade.setColorAt(.57, QColor(3, 10, 39, 168));
-            shade.setColorAt(1, QColor(3, 10, 39, 174));
+            shade.setColorAt(.57, QColor(40, 26, 49, 62));
+            shade.setColorAt(1, QColor(23, 24, 44, 99));
+            QLinearGradient footer(layout.map(QPointF(0, 500)), layout.map(QPointF(0, H)));
+            footer.setColorAt(0, Qt::transparent);
+            footer.setColorAt(1, QColor(15, 19, 36, 164));
+            bg.fillRect(rect(), footer);
         } else if (page == Page::Play) {
             shade.setColorAt(0, QColor(3, 10, 39, 125));
             shade.setColorAt(.28, QColor(3, 10, 39, 144));
             shade.setColorAt(.4, QColor(3, 10, 39, 54));
         } else {
             shade.setFinalStop(layout.map(QPointF(0, H)));
-            shade.setColorAt(0, QColor(3, 10, 39, 142));
-            shade.setColorAt(.28, QColor(3, 10, 39, 52));
+            shade.setColorAt(0, QColor(3, 10, 39, 166));
+            shade.setColorAt(.16, QColor(3, 10, 39, 147));
+            shade.setColorAt(.32, QColor(3, 10, 39, 52));
             shade.setColorAt(.75, QColor(3, 10, 39, 145));
         }
         bg.fillRect(rect(), shade);
@@ -205,7 +210,8 @@ void GameWindow::paintEvent(QPaintEvent *) {
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     drawBackdrop(p);
     p.setTransform(view());
-    Effects::sky(p, seconds);
+    if (page == Page::Play)
+        Effects::sky(p, seconds);
     if (page == Page::Home)
         drawMenu(p);
     else if (page == Page::Map)
