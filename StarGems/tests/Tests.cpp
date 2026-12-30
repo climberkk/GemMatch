@@ -9,6 +9,11 @@
 #include <QKeyEvent>
 #ifdef STAR_TEAM
 #include <QDialog>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTabBar>
+#include <QTableWidget>
+#include "Ranking.h"
 #endif
 #include <QFontDatabase>
 #include <QThread>
@@ -98,6 +103,75 @@ static void games() {
 }
 class WindowTest {
   public:
+#ifdef STAR_TEAM
+    // 三关榜单互不影响，失败局和演示不能提交，每局只能提交一次。
+    static void ranking() {
+        QTemporaryDir dir;
+        CHECK(dir.isValid());
+        qputenv("GEM_SCORE_DIR", dir.path().toUtf8());
+        GameWindow w(makeGame(), false, true);
+        w.timer.stop();
+        auto open = [&](int level, Result result, int score, bool demo, auto inspect) {
+            w.begin(1, demo);
+            w.level = level;
+            w.anim.shown.result = result;
+            w.anim.shown.score = score;
+            w.panel = Panel::Result;
+            bool seen = false;
+            QTimer::singleShot(0, [&]() {
+                auto dlg = QApplication::activeModalWidget();
+                CHECK(dlg);
+                inspect(dlg);
+                seen = true;
+                dlg->close();
+            });
+            w.openRank();
+            CHECK(seen);
+        };
+        auto rows = [](QWidget *d) { return d->findChild<QTableWidget *>("scores")->rowCount(); };
+        auto form = [](QWidget *d) { return d->findChild<QLineEdit *>("nickname")->isVisible(); };
+        auto tabs = [](QWidget *d) { return d->findChild<QTabBar *>("levels"); };
+        open(3, Result::Lose, 1950, false, [&](QWidget *d) {
+            CHECK(!form(d) && rows(d) == 0 && tabs(d)->currentIndex() == 2);
+        });
+        CHECK(!w.submitted);
+        open(1, Result::Win, 630, true, [&](QWidget *d) { CHECK(!form(d)); });
+        open(1, Result::Win, 1010, false, [&](QWidget *d) {
+            auto submit = d->findChild<QPushButton *>("submit");
+            CHECK(form(d));
+            submit->click();
+            CHECK(rows(d) == 0); // 空昵称
+            tabs(d)->setCurrentIndex(1);
+            CHECK(!form(d));
+            tabs(d)->setCurrentIndex(0);
+            CHECK(form(d));
+            d->findChild<QLineEdit *>("nickname")->setText("甲");
+            submit->click();
+            submit->click();
+            CHECK(rows(d) == 1 && !form(d));
+        });
+        CHECK(w.submitted);
+        open(3, Result::Win, 2040, false, [&](QWidget *d) {
+            CHECK(form(d) && rows(d) == 0);
+            d->findChild<QPushButton *>("submit")->click();
+            CHECK(rows(d) == 1);
+            auto table = d->findChild<QTableWidget *>("scores");
+            auto subtitle = d->findChild<QWidget *>("subtitle");
+            CHECK(table->y() - subtitle->geometry().bottom() < 30); // 提交后不留空白
+            CHECK(d->grab().save("ranking.png"));
+            tabs(d)->setCurrentIndex(0);
+            CHECK(rows(d) == 1 && d->findChild<QTableWidget *>("scores")->item(0, 2)->text() == "1010");
+            tabs(d)->setCurrentIndex(1);
+            CHECK(rows(d) == 0);
+        });
+        QFile bad(dir.filePath("scores-level2.json"));
+        CHECK(bad.open(QIODevice::WriteOnly) && bad.write("[{}]") == 4);
+        bad.close();
+        open(2, Result::Win, 1600, false, [&](QWidget *d) { CHECK(!form(d)); });
+        CHECK(!w.submitted && QFile(bad.fileName()).size() == 4);
+        std::puts("Ranking checks passed.");
+    }
+#endif
     static void run() {
         using namespace layout;
         GameWindow w(makeGame(), false, true);
@@ -333,6 +407,9 @@ int main(int argc, char **argv) {
     auto turn = demo.swap(pair.first, pair.second);
     CHECK(turn.rounds.size() == 3);
     gems::replay(state, pair, turn);
+#ifdef STAR_TEAM
+    gems::WindowTest::ranking();
+#endif
     gems::WindowTest::run();
     std::puts("All checks passed");
 }

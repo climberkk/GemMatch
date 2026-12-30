@@ -22,6 +22,8 @@
       QPushButton#primary {background:#f9ce78;color:#10223a;font-weight:bold}
       QPushButton#primary:hover {background:#ffe8af}
  QCheckBox { color:white; font-size:14px }
+ QTabBar::tab {background:#292742;color:#edf3ff;padding:8px 22px;margin-right:6px;border-radius:8px;font-size:15px}
+ QTabBar::tab:selected {background:#f9ce78;color:#10223a;font-weight:bold}
  QTableWidget { background:#192541; color:#edf3ff; border:0; alternate-background-color:#223150; font-size:15px }
  QHeaderView::section {background:#304162;color:#ffe8af;padding:7px;border:none}
  QLabel#title {color:#f9ce78;font-size:25px;font-weight:bold}

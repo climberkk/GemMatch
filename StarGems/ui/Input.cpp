@@ -49,8 +49,10 @@ void GameWindow::openRank() {
     if (anim.busy() || (panel != Panel::None && panel != Panel::Result))
         return;
     armed = false;
-    int pts = (panel == Panel::Result && !demo && !submitted) ? anim.shown.score : -1;
-    if (showRanking(this, pts, player))
+    static_assert(Ranking::levels == levelCount);
+    // 只有通关的正式对局可以提交，失败和演示只能查看。
+    const bool eligible = panel == Panel::Result && !demo && !submitted && anim.shown.result == Result::Win;
+    if (showRanking(this, level, eligible ? anim.shown.score : -1, player))
         submitted = true;
     clock.restart();
     update();

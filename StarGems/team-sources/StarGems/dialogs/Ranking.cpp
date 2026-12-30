@@ -8,6 +8,7 @@
 #include <QLineEdit>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTabBar>
 
 namespace gems {
 // 返回名次，0 表示未进入前十，-1 表示输入不合法。
@@ -82,76 +83,91 @@ static void display(QTableWidget *table, const Ranking &list) {
     }
 }
 
-bool showRanking(QWidget *parent, int score, QString &player) {
+bool showRanking(QWidget *parent, int level, int score, QString &player) {
     // 测试时指定临时目录，避免触碰玩家成绩。
     QString dir = qEnvironmentVariable("GEM_SCORE_DIR");
     if (dir.isEmpty())
         dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QString path = QDir(dir).filePath("scores.json");
-    Ranking list;
+    // 每关一个文件。旧版 scores.json 没有记录关卡，保留原文件但不再读取。
+    auto pathOf = [&](int n) { return QDir(dir).filePath(QString("scores-level%1.json").arg(n)); };
+
     QDialog dialog(parent);
     Ui::RankDialog ui;
     ui.setupUi(&dialog);
-    dialog.resize(480, 540);
+    dialog.resize(480, 580);
     ui.scores->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui.scores->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     ui.scores->verticalHeader()->setDefaultSectionSize(30);
     ui.primary->setText("返回");
     QObject::connect(ui.primary, &QPushButton::clicked, &dialog, &QDialog::accept);
-    bool ok = list.load(path);
-    display(ui.scores, list);
+
+    QTabBar tabs;
+    tabs.setObjectName("levels");
+    tabs.setDrawBase(false);
+    for (int i = 1; i <= Ranking::levels; ++i)
+        tabs.addTab(QString("第 %1 关").arg(i));
+    QLineEdit name(player);
+    name.setObjectName("nickname");
+    name.setMaxLength(12);
+    name.setPlaceholderText("输入昵称（最多 12 个字符）");
+    QPushButton submit("提交本局成绩");
+    submit.setObjectName("submit");
+    ui.content->insertWidget(1, &tabs);
+    ui.content->insertWidget(3, &name);
+    ui.content->insertWidget(4, &submit);
+
     bool submitted = false;
-    if (!ok)
-        ui.subtitle->setText("无法读取成绩，已保留原文件");
-    else if (score < 0 && !list.count)
-        ui.subtitle->setText("暂无成绩，完成自由挑战后可提交");
-    else if (score >= 0) {
-        ui.subtitle->setText(QString("本局 %1 分   ·   同分按提交顺序排名").arg(score));
-        QLineEdit name(player);
-        name.setObjectName("nickname");
-        name.setMaxLength(12);
-        name.setPlaceholderText("输入昵称（最多 12 个字符）");
-        QPushButton submit("提交本局成绩");
-        submit.setObjectName("submit");
-        QVBoxLayout *layout = ui.content;
-        layout->insertWidget(2, &name);
-        layout->insertWidget(3, &submit);
-        submit.setDefault(true);
+    const QString prompt = QString("本局 %1 分   ·   同分按提交顺序排名").arg(score);
+    // 切换关卡时重新读取该关文件。只有本局所在的关卡显示提交栏。
+    auto showLevel = [&](int n) {
+        Ranking list;
+        const bool ok = list.load(pathOf(n));
+        const bool form = ok && score >= 0 && !submitted && n == level;
+        display(ui.scores, list);
+        name.setVisible(form);
+        submit.setVisible(form);
+        ui.content->invalidate();
+        ui.content->activate(); // 收起提交栏后立即让表格填满空位
+        submit.setDefault(form);
+        ui.primary->setDefault(!form);
+        if (!ok)
+            ui.subtitle->setText("无法读取成绩，已保留原文件");
+        else if (form)
+            ui.subtitle->setText(prompt);
+        else
+            ui.subtitle->setText(list.count ? "只收录通关成绩   /   TOP 10" : "暂无成绩，通过本关后可提交");
+    };
+    QObject::connect(&tabs, &QTabBar::currentChanged, &dialog, [&](int i) { showLevel(i + 1); });
+    QObject::connect(&name, &QLineEdit::textChanged, &dialog, [&]() { ui.subtitle->setText(prompt); });
+    // 只在确认时写盘，取消后仍可回到结算页重新提交。
+    QObject::connect(&submit, &QPushButton::clicked, &dialog, [&]() {
+        if (submitted)
+            return;
+        Ranking latest;
+        if (!latest.load(pathOf(level))) {
+            ui.subtitle->setText("读取失败，未修改原文件");
+            return;
+        }
+        int position = latest.insert(name.text(), score);
+        if (position < 0) {
+            ui.subtitle->setText("请输入有效昵称");
+            return;
+        }
+        if (position > 0 && !latest.save(pathOf(level))) {
+            ui.subtitle->setText("保存失败，请检查文件权限后重试");
+            return;
+        }
+        player = name.text().trimmed();
+        submitted = true;
+        showLevel(level);
+        ui.subtitle->setText(position ? QString("本局 %1 分   ·   本关排名第 %2").arg(score).arg(position)
+                                      : "本局未进入本关前十，继续加油");
+    });
+    tabs.setCurrentIndex(level - 1);
+    showLevel(level);
+    if (name.isVisibleTo(&dialog))
         name.setFocus();
-        QObject::connect(&name, &QLineEdit::textChanged, &dialog, [&]() {
-            ui.subtitle->setText(QString("本局 %1 分   ·   同分按提交顺序排名").arg(score));
-        });
-        // 只在确认时写盘，取消后仍可回到结算页重新提交。
-        QObject::connect(&submit, &QPushButton::clicked, &dialog, [&]() {
-            if (submitted)
-                return;
-            Ranking latest;
-            if (!latest.load(path)) {
-                ui.subtitle->setText("读取失败，未修改原文件");
-                return;
-            }
-            int position = latest.insert(name.text(), score);
-            if (position < 0) {
-                ui.subtitle->setText("请输入有效昵称");
-                return;
-            }
-            if (position > 0 && !latest.save(path)) {
-                ui.subtitle->setText("保存失败，请检查文件权限后重试");
-                return;
-            }
-            player = name.text().trimmed();
-            submitted = true;
-            display(ui.scores, latest);
-            ui.subtitle->setText(position ? QString("本局 %1 分   ·   排名第 %2").arg(score).arg(position)
-                                         : "本局未进入前十，继续加油");
-            submit.hide();
-            name.hide();
-            ui.primary->setDefault(true);
-        });
-        dialog.exec();
-        return submitted;
-    }
     dialog.exec();
-    return false;
+    return submitted;
 }
 }

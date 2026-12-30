@@ -10,6 +10,7 @@ struct Entry {
 };
 struct Ranking {
     static constexpr int limit = 10;
+    static constexpr int levels = 3; // 每关一张独立榜单
     Entry rows[limit];
     int count = 0;
     int insert(QString name, int score);
@@ -17,6 +18,7 @@ struct Ranking {
     bool save(const QString &path) const;
 };
 
-// score 为负时只查看。返回 true 表示这一局已经成功提交。
-bool showRanking(QWidget *parent, int score, QString &player);
+// 打开第 level 关的榜单，可切换查看其他关。score 为负时只查看，调用方只传入通关成绩。
+// 返回 true 表示这一局已经成功提交。
+bool showRanking(QWidget *parent, int level, int score, QString &player);
 }

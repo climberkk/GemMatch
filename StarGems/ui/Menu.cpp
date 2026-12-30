@@ -196,7 +196,7 @@ void GameWindow::drawPanel(QPainter &p) {
         btn(nav::home, "主菜单");
 #ifdef STAR_TEAM
         if (!demo)
-            btn(nav::submit, submitted ? "查看排行榜" : "提交成绩");
+            btn(nav::submit, submitted || !win ? "查看排行榜" : "提交成绩");
 #endif
     }
 }
