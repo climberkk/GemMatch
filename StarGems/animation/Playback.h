@@ -21,7 +21,7 @@ class Playback {
     std::size_t index = 0;
     void reset(State state);
     void play(Cell a, Cell b, Turn turn);
-    void playItem(const Turn &data);
+    void playItem(Turn data);
     bool advance(int ms); // true 表示切换到新阶段，供音效、粒子等使用
     bool busy() const { return phase != Idle; }
     double progress() const { return double(elapsed) / duration; }

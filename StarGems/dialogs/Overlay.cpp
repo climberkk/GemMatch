@@ -1,51 +1,59 @@
 #include "Overlay.h"
 #include "../ui/Art.h"
-
 namespace gems::overlay {
-// 使用主窗口的逻辑坐标绘制，缩放后按钮仍与点击区域一致。
-void draw(QPainter &p, const State &s, bool rules, bool demo, QPointF mouse, bool submitted) {
-    using namespace art;
+using namespace art;
+void stars(QPainter &p, QPointF center, int count, double size) {
     p.save();
-    p.fillRect(QRectF(-3000, -3000, 6000, 6000), QColor(0, 3, 20, 180));
-    p.setBrush(QColor("#0d1939"));
-    p.setPen(QPen(metal(174, 626), 2));
-    p.drawRoundedRect(QRectF(294, 174, 612, 452), 24, 24);
-    star(p, {600, 210}, 18, gold);
-    QString title = rules ? "游戏规则" : (s.result == Result::Win ? "挑战成功" : "挑战未达标");
-    text(p, {305, 227, 590, 68}, title, 45, light, "STZhongsong");
-    if (rules) {
-        QStringList lines;
-        if (demo) {
-            lines = {"从左上角起，第 4 行第 4 列与正下方的宝石交换。",
-                     "也可以按空格，一次播放三轮连锁。",
-                     "三轮得分依次为 90、180、360，合计 630 分。",
-                     "其他交换自动回退，演示禁用道具且不入榜。"};
-        } else {
-            lines = {QString("横竖相邻交换，连成至少三颗同色宝石。目标 %1 分。").arg(s.target),
-                     "有效交换扣一步，每颗 30 分 × 本次连锁轮数。",
-                     "最后一步先算完连锁，再判断是否达标。",
-                     "炸弹清除 3 × 3 格，刷新重建棋盘，加步可多走 3 步。",
-                     "每种道具每局可用一次，不扣步。Esc 取消选中。",
-                     "H 提示    ·    R 重开    ·    L 排行榜    ·    M 静音"};
+    for (int i = 0; i < 3; ++i) {
+        auto c = center + QPointF((i - 1) * size * 2.7, i == 1 ? -size * .27 : 0);
+        if (i < count)
+            glow(p, c, size * 1.9, QColor(255, 187, 38, 125));
+        QPolygonF poly;
+        for (int j = 0; j < 10; ++j) {
+            double a = j * .62831853, rad = size * (j % 2 ? .44 : 1.);
+            poly << c + QPointF(std::sin(a) * rad, -std::cos(a) * rad);
         }
-        for (int i = 0; i < lines.size(); ++i)
-            text(p, {308., 397. + (i - lines.size() * .5) * 36, 584., 36.}, lines[i], 18);
-    } else {
-        text(p, {310, 306, 580, 42}, demo ? "固定演示" : "自由挑战", 21, gold);
-        text(p, {310, 354, 580, 72}, QString::number(s.score) + " 分", 52, light);
-        QString detail = QString("目标 %1 分    ·    剩余 %2 步").arg(s.target).arg(s.steps);
-        if (s.result == Result::Lose)
-            detail += QString("    ·    还差 %1 分").arg(s.target - s.score);
-        text(p, {310, 432, 580, 38}, detail, 21);
-        QString note = demo ? "90 + 180 + 360    ·    演示不计入排行" :
-                      (submitted ? "本局已提交" : "点击「提交成绩」填写昵称并查看本地前十");
-        text(p, {310, 476, 580, 34}, note, 18, gold);
-        button(p, rankBox(demo), demo || submitted ? "排行榜" : "提交成绩", rankBox(demo).contains(mouse));
-        if (demo)
-            button(p, back, "自由挑战", back.contains(mouse));
+        p.setPen(QPen(i < count ? light : QColor("#999fb8"), 1.4));
+        p.setBrush(i < count ? QBrush(metal(c.y() - size, c.y() + size)) : QBrush(QColor("#202b45")));
+        p.drawPolygon(poly);
     }
-    button(p, retryBox(rules, demo), rules ? "我知道了" : (demo ? "再次演示" : "再来一局"), retryBox(rules, demo).contains(mouse),
-           true);
     p.restore();
+}
+void frame(QPainter &p, const QString &title) {
+    p.save();
+    p.fillRect(QRectF(-3000, -3000, 6000, 6000), QColor(0, 3, 20, 184));
+    QLinearGradient g(0, 148, 0, 652);
+    g.setColorAt(0, QColor("#192858"));
+    g.setColorAt(1, QColor("#080f29"));
+    p.setBrush(g);
+    p.setPen(QPen(metal(148, 652), 2));
+    p.drawRoundedRect(QRectF(279, 145, 642, 510), 24, 24);
+    p.setPen(QColor(230, 191, 118, 90));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(287, 153, 626, 494), 18, 18);
+    star(p, {600, 145}, 22, gold);
+    text(p, {303, 188, 594, 55}, title, 42, light, "STZhongsong");
+    p.drawLine(395, 265, 805, 265);
+    star(p, {600, 265}, 9);
+    p.restore();
+}
+void rules(QPainter &p, bool demo, QPointF mouse) {
+    frame(p, demo ? "固定演示" : "游戏规则");
+    QStringList rows;
+    if (demo)
+        rows = {"点击第 4 行第 4 列的小熊猫，再点它下方的蓝海豹。", "按空格也能触发同一个交换。",
+                "三轮连锁依次获得 90、180 和 360 分。", "演示不会改变闯关进度或写入排行榜。"};
+    else {
+        rows = {"点击相邻动物交换，横竖连成至少三只同类即可消除。", "每次交换扣 1 步。未消除会回退，已扣步数不返还。",
+                "小熊猫、青蛙、小鸡各 10 分，海豹、猫咪 15 分，老虎 20 分。",
+                "每轮基础分乘连锁轮数，结束后按目标分结算。",
+                "过关得一星，剩余步数达 10% 和 30% 各加一星。"};
+#ifdef STAR_TEAM
+        rows << "炸弹清除周围九格，刷新换盘，加步增加 3 步。";
+#endif
+    }
+    for (int i = 0; i < rows.size(); ++i)
+        text(p, {293., 412. + (i - (rows.size() - 1) * .5) * 42, 614, 34}, rows[i], 20);
+    button(p, nav::accept, "我知道了", nav::accept.contains(mouse), true);
 }
 } // namespace gems::overlay

@@ -1,6 +1,8 @@
 # 星夜鎏金 · 组员 4 联调与验收
 
-本分支只提交组员 4 修改或新增的 18 个文件，不能单独编译。可直接使用[完整联调工程](https://github.com/Jeff0412KaiXin/GemMatch/tree/99f6af0b73841962e4b9be6223b67eece605fcba/StarGems)，或将本目录叠加到组员 3 的原始工程副本中。\n\n基线为 dev-C 的 8ef96a4。保留组员 3 的棋盘绘制、音效、输入与动画，组员 4 在此基础上完善规则与结算、增加排行榜和三种道具。此文档描述本地联调版。原 README 和接口草案描述的是改动前的版本。
+> 更新：本分支已同步 main 的整合版（b73371a），可以直接编译，做法见 [README](README.md)。排行榜改为三关各一张榜单，只收通关成绩，失败局只能查看。成绩保存在 scores-level1.json 至 scores-level3.json，代码位于 team-sources/StarGems/dialogs。
+
+以下为组员 4 早期独立联调版的记录，其中的规则、文件位置和提交说明以整合版为准。基线为 dev-C 的 8ef96a4，当时的[完整联调工程](https://github.com/Jeff0412KaiXin/GemMatch/tree/99f6af0b73841962e4b9be6223b67eece605fcba/StarGems)仍可查看。
 
 ## 编译与试玩
 

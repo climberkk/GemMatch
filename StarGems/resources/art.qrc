@@ -1,0 +1,16 @@
+<RCC>
+  <qresource prefix="/art">
+    <file>stellisee.jpg</file>
+    <file>night.png</file>
+    <file>animals.png</file>
+    <file>lake.wav</file>
+    <file>tap.wav</file>
+    <file>swap.wav</file>
+    <file>back.wav</file>
+    <file>clear.wav</file>
+    <file>chain.wav</file>
+    <file>land.wav</file>
+    <file>win.wav</file>
+    <file>lose.wav</file>
+  </qresource>
+</RCC>

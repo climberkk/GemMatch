@@ -21,20 +21,20 @@ void Playback::play(Cell a, Cell b, Turn data) {
     enter(Exchange, 235);
 }
 
-// 道具没有交换阶段。炸弹直接消除，刷新播放重排，加步立即更新。
-void Playback::playItem(const Turn &data) {
+void Playback::playItem(Turn data) {
     if (busy())
         return;
-    turn = data;
-    index = 0;
-    if (!turn.rounds.empty())
-        enter(Clear, 335);
-    else if (turn.shuffled)
-        enter(Shuffle, 380);
-    else
+    if (data.rounds.empty() && !data.shuffled) {
         reset(data.finalState);
+        return;
+    }
+    turn = std::move(data);
+    index = 0;
+    if (scored())
+        enter(Clear, 335);
+    else
+        enter(Shuffle, 380);
 }
-
 const std::vector<Motion> &Playback::motions() const {
     return phase == Fall ? round().fall : round().spawn;
 }
@@ -63,10 +63,10 @@ bool Playback::advance(int ms) {
     switch (phase) {
     case Exchange:
         std::swap(b[a.r][a.c], b[z.r][z.c]);
+        shown.steps = turn.finalState.steps;
         if (!scored())
             enter(Return, 215);
         else {
-            shown.steps = turn.finalState.steps;
             enter(Clear, 335);
         }
         break;

@@ -8,15 +8,12 @@ class MockGame final : public Game {
   public:
     explicit MockGame(bool demo = false, unsigned seed = std::random_device{}())
         : fixed(demo), rng(seed) {}
-    bool useItem(Item item, Cell at, Turn &turn) override;
-    State start() override;
+    State start(int level = 1) override;
     Turn swap(Cell a, Cell b) override;
     std::optional<Pair> hint() const override;
     static std::vector<Cell> matches(const Board &b);
 
   private:
-    bool used[ItemCount] = {};
-    Turn resolve(Turn t, bool bomb, Cell at);
     bool fixed;
     std::mt19937 rng;
     State s;

@@ -2,7 +2,6 @@
 #include "Layout.h"
 #include "Art.h"
 #include "../dialogs/Overlay.h"
-#include "../dialogs/Ranking.h"
 #include "../mock/MockGame.h"
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -19,10 +18,13 @@ GameWindow::GameWindow(std::unique_ptr<Game> game, bool isDemo, bool silent)
     resize(1080, 720);
     loadArt();
     setWindowIcon(QIcon(stones[4]));
-    sound.muted = silent;
-    if (!silent)
+    profile.load(prefs);
+    level = preview = profile.unlocked();
+    sound.muted = silent || profile.mute;
+    if (!sound.muted)
         sound.start();
-    restart();
+    if (demo)
+        begin(1, true);
     timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, [this]() {
         int ms = int(std::clamp<qint64>(clock.restart(), 1, 64));
@@ -34,58 +36,23 @@ GameWindow::GameWindow(std::unique_ptr<Game> game, bool isDemo, bool silent)
 }
 
 void GameWindow::restart() {
-    rules = finished = false;
+    panel = Panel::None;
     armed = submitted = manualShuffle = false;
-    for (int i = 0; i < ItemCount; ++i)
-        spent[i] = false;
+    spent = {};
     selected = hover = {};
     effects = {};
     shake = messageTime = hintTime = 0;
-    anim.reset(engine().start());
+    anim.reset(engine().start(level));
     score = anim.shown.score;
     suggestion = demo ? engine().hint() : std::nullopt;
     update();
 }
 void GameWindow::changeMode() {
-    demo = !demo;
-    restart();
+    if (demo && page == Page::Play)
+        begin(level);
+    else
+        begin(level, true);
 }
-void GameWindow::openRanking() {
-    if (anim.busy() || rules)
-        return;
-    armed = false;
-    int points = finished && !demo && !submitted ? anim.shown.score : -1;
-    if (showRanking(this, points, player))
-        submitted = true;
-    update();
-}
-
-void GameWindow::useItem(Item item, Cell at) {
-    if (rules || finished || demo || anim.busy() || spent[item])
-        return;
-    selected = {};
-    suggestion.reset();
-    if (item == Bomb && !at.valid()) {
-        armed = !armed;
-        toast(armed ? "点击爆破中心，Esc 取消" : "已取消炸弹");
-        return;
-    }
-    armed = false;
-    Turn data;
-    if (!engine().useItem(item, at, data)) {
-        toast("当前无法使用该道具");
-        return;
-    }
-    spent[item] = true;
-    messageTime = 0;
-    manualShuffle = item == Refresh;
-    anim.playItem(data);
-    if (item == ExtraSteps)
-        toast("剩余步数 +3");
-    if (anim.phase == Playback::Clear)
-        transition(Playback::Idle);
-}
-
 void GameWindow::showHint() {
     armed = false;
     selected = {};
@@ -100,7 +67,7 @@ void GameWindow::toast(QString s) {
 }
 
 void GameWindow::click(Cell cell) {
-    if (anim.busy() || rules || finished)
+    if (anim.busy() || page != Page::Play || panel != Panel::None)
         return;
     if (armed) {
         if (cell.valid())
@@ -142,18 +109,30 @@ void GameWindow::transition(Playback::Phase previous) {
         sound.play(Sound::Land);
     if (anim.phase == P::Idle) {
         if (previous == P::Return)
-            toast(demo ? "请交换标记的两颗宝石" : "未形成三连，步数不变");
+            toast(demo ? "请交换标记的两只小动物" : "未形成三连，已回退  ·  −1 步");
         if (previous == P::Shuffle)
             toast(manualShuffle ? "棋盘已刷新" : "无可用交换，已重新排布");
         manualShuffle = false;
-        finished = anim.shown.result != Result::Playing;
-        if (finished)
+        if (anim.shown.result != Result::Playing) {
+            score = anim.shown.score;
+            panel = Panel::Result;
+            if (!demo) {
+                profile.record(level, anim.shown);
+                save();
+            }
             sound.play(anim.shown.result == Result::Win ? Sound::Win : Sound::Lose);
+        }
     }
 }
 void GameWindow::tick(int ms) {
     double dt = ms * .001;
-    seconds += dt;
+    entrance += dt;
+    if (panel != Panel::Pause)
+        seconds += dt;
+    if (page != Page::Play || panel != Panel::None) {
+        update();
+        return;
+    }
     effects.update(dt);
     shake = std::max(0., shake - dt);
     messageTime -= dt;
@@ -166,7 +145,7 @@ void GameWindow::tick(int ms) {
     if (previous == Playback::Clear && old < .42 && anim.progress() >= .42) {
         for (auto c : anim.round().clear)
             effects.burst(center(c), anim.shown.board[c.r][c.c]);
-        if (anim.round().clear.size() >= 4 || anim.index >= 2)
+        if (profile.shake && (anim.round().clear.size() >= 4 || anim.index >= 2))
             shake = .2;
     }
     score += (anim.shown.score - score) * (1 - std::exp(-dt * 11));
@@ -182,131 +161,71 @@ QTransform GameWindow::view() const {
     m.scale(k, k);
     return m;
 }
-void GameWindow::mousePressEvent(QMouseEvent *e) {
-    if (e->button() != Qt::LeftButton)
-        return;
-    mouse = view().inverted().map(e->position());
-    if (rules || finished) {
-        if (finished && overlay::rankBox(demo).contains(mouse))
-            openRanking();
-        else if (finished && demo && overlay::back.contains(mouse))
-            changeMode();
-        else if (overlay::retryBox(rules, demo).contains(mouse)) {
-            if (rules)
-                rules = false;
-            else
-                restart();
+
+void GameWindow::drawBackdrop(QPainter &p) {
+    // 缓存当前页面的实景与遮光层，逐帧只需绘制动画。
+    const qreal dpr = devicePixelRatioF();
+    const QSize pixels = size() * dpr;
+    if (backdrop.size() != pixels || backdrop.devicePixelRatio() != dpr || backdropPage != page) {
+        backdrop = QPixmap(pixels);
+        backdrop.setDevicePixelRatio(dpr);
+        backdropPage = page;
+        backdrop.fill(QColor("#03091e"));
+        QPainter bg(&backdrop);
+        bg.setRenderHint(QPainter::SmoothPixmapTransform);
+        const QSizeF cover = QSizeF(sky.size()).scaled(size(), Qt::KeepAspectRatioByExpanding);
+        QRectF target(QPointF(), cover);
+        target.moveCenter(QRectF(rect()).center());
+        bg.drawPixmap(target, sky, QRectF(sky.rect()));
+        // 菜单的标题在右侧，游戏的信息栏在左侧，尽量保留山峰和倒影。
+        const QTransform layout = view();
+        QLinearGradient shade(layout.map(QPointF(0, 0)), layout.map(QPointF(W, 0)));
+        if (page == Page::Home) {
+            shade.setColorAt(0, QColor(3, 10, 39, 65));
+            shade.setColorAt(.37, QColor(3, 10, 39, 12));
+            shade.setColorAt(.57, QColor(3, 10, 39, 168));
+            shade.setColorAt(1, QColor(3, 10, 39, 174));
+        } else if (page == Page::Play) {
+            shade.setColorAt(0, QColor(3, 10, 39, 125));
+            shade.setColorAt(.28, QColor(3, 10, 39, 144));
+            shade.setColorAt(.4, QColor(3, 10, 39, 54));
+        } else {
+            shade.setFinalStop(layout.map(QPointF(0, H)));
+            shade.setColorAt(0, QColor(3, 10, 39, 142));
+            shade.setColorAt(.28, QColor(3, 10, 39, 52));
+            shade.setColorAt(.75, QColor(3, 10, 39, 145));
         }
-        return;
+        bg.fillRect(rect(), shade);
     }
-    if (speaker.contains(mouse)) {
-        sound.toggle();
-        sound.start();
-        return;
-    }
-    if (anim.busy())
-        return;
-    if (!demo) {
-        for (int i = 0; i < ItemCount; ++i)
-            if (items[i].contains(mouse)) {
-                useItem(Item(i));
-                update();
-                return;
-            }
-    }
-    if (rankButton.contains(mouse))
-        openRanking();
-    else if (mode.contains(mouse))
-        changeMode();
-    else if (help.contains(mouse)) {
-        armed = false;
-        rules = true;
-    } else if (reset.contains(mouse))
-        restart();
-    else if (hint.contains(mouse))
-        showHint();
-    else
-        click(cellAt(mouse));
-    update();
+    p.drawPixmap(0, 0, backdrop);
 }
-void GameWindow::mouseMoveEvent(QMouseEvent *e) {
-    mouse = view().inverted().map(e->position());
-    hover = cellAt(mouse);
-    bool hand = (rules || finished)
-                    ? overlay::retryBox(rules, demo).contains(mouse) || (finished && overlay::rankBox(demo).contains(mouse)) ||
-                      (finished && demo && overlay::back.contains(mouse))
-                    : (speaker.contains(mouse) ||
-                       (!anim.busy() && (hover.valid() || mode.contains(mouse) || help.contains(mouse) ||
-                                         hint.contains(mouse) || reset.contains(mouse))));
-    if (!rules && !finished && !anim.busy()) {
-        hand = hand || rankButton.contains(mouse);
-        for (int i = 0; i < ItemCount; ++i)
-            if (!demo && !spent[i] && items[i].contains(mouse))
-                hand = true;
-    }
-    setCursor(hand ? Qt::PointingHandCursor : Qt::ArrowCursor);
-}
-void GameWindow::leaveEvent(QEvent *) {
-    mouse = {-1, -1};
-    hover = {};
-}
-void GameWindow::keyPressEvent(QKeyEvent *e) {
-    if (e->isAutoRepeat())
-        return;
-    int k = e->key();
-    if (k == Qt::Key_M) {
-        sound.toggle();
-        sound.start();
-        return;
-    }
-    if (anim.busy())
-        return;
-    if (k == Qt::Key_Escape) {
-        rules = armed = false;
-        messageTime = 0;
-        selected = {};
-        if (!demo)
-            suggestion.reset();
-        return;
-    }
-    if (rules) {
-        if (k == Qt::Key_Return)
-            rules = false;
-        return;
-    }
-    if (k == Qt::Key_L)
-        openRanking();
-    else if (k == Qt::Key_D)
-        changeMode();
-    else if (k == Qt::Key_R || (finished && k == Qt::Key_Return))
-        restart();
-    else if (!finished && k == Qt::Key_H)
-        showHint();
-    else if (!finished && k == Qt::Key_F1) {
-        armed = false;
-        rules = true;
-    } else if (!finished && demo && k == Qt::Key_Space) {
-        selected = {};
-        if (auto p = engine().hint()) {
-            click(p->first);
-            click(p->second);
-        }
-    }
-}
+
 void GameWindow::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    p.fillRect(rect(), QColor("#03091e"));
+    drawBackdrop(p);
     p.setTransform(view());
-    p.drawPixmap(0, 0, 1200, 800, sky);
     Effects::sky(p, seconds);
-    drawHud(p);
-    p.save();
-    p.translate(shake * 19 * std::sin(seconds * 141), shake * 12 * std::cos(seconds * 167));
-    drawBoard(p);
-    effects.draw(p);
-    p.restore();
-    if (rules || finished)
-        overlay::draw(p, anim.shown, rules, demo, mouse, submitted);
+    if (page == Page::Home)
+        drawMenu(p);
+    else if (page == Page::Map)
+        drawMap(p);
+    else {
+        drawHud(p);
+        p.save();
+        p.translate(shake * 19 * std::sin(seconds * 141), shake * 12 * std::cos(seconds * 167));
+        drawBoard(p);
+        effects.draw(p);
+        p.restore();
+    }
+    if (panel != Panel::None)
+        drawPanel(p);
+    if (profile.showFps) {
+        p.fillRect(QRectF(1075, 0, 125, 24), QColor(0, 5, 20, 220));
+        art::text(p, {1075, 0, 125, 24}, QString("%1 FPS").arg(meter.fps, 0, 'f', 1), 16, art::white,
+                  "Consolas", true);
+    }
+    p.end();
+    meter.painted();
 }
 } // namespace gems
