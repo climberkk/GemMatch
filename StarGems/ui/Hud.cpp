@@ -41,7 +41,7 @@ void GameWindow::drawHud(QPainter &p) {
         star(p, {210. - offset, double(y)}, 5);
         star(p, {210. + offset, double(y)}, 5);
     };
-    if (!demo && (anim.phase == Playback::Clear || anim.phase == Playback::Fall ||
+    if ((anim.phase == Playback::Clear || anim.phase == Playback::Fall ||
                   anim.phase == Playback::Spawn) && anim.round().groups > 0)
         caption(296, QString("本轮消除 %1 组").arg(anim.round().groups));
     else

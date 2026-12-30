@@ -97,6 +97,9 @@ bool showRanking(QWidget *parent, int level, const State *result, QString &playe
         dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     const QString legacy = QDir(dir).filePath("scores.json");
     auto pathFor = [&](int n) {
+        // 负编号对应旧分关榜，0 对应旧总榜，均不写入。
+        if (n < 0)
+            return QDir(dir).filePath(QString("scores-level%1.json").arg(-n));
         return n ? QDir(dir).filePath(QString("scores-level-%1.json").arg(n)) : legacy;
     };
     QDialog dialog(parent);
@@ -115,16 +118,19 @@ bool showRanking(QWidget *parent, int level, const State *result, QString &playe
         boards.addItem(QString("第 %1 关").arg(n), n);
     if (QFileInfo::exists(legacy))
         boards.addItem("历史总榜", 0);
+    for (int n = 1; n <= levelCount; ++n)
+        if (QFileInfo::exists(pathFor(-n)))
+            boards.addItem(QString("历史榜 · 第 %1 关").arg(n), -n);
     boards.setCurrentIndex(level - 1);
     ui.content->insertWidget(2, &boards);
     auto refresh = [&]() {
         int n = boards.currentData().toInt();
         Ranking list;
-        bool ok = list.load(pathFor(n), !n);
+        bool ok = list.load(pathFor(n), n <= 0);
         display(ui.scores, list);
-        ui.scores->setColumnHidden(3, !n);
+        ui.scores->setColumnHidden(3, n <= 0);
         ui.subtitle->setText(!ok ? "无法读取成绩，已保留原文件"
-                             : !n ? "旧版成绩仅供查看"
+                             : n <= 0 ? "旧版成绩仅供查看"
                              : !list.count ? "暂无成绩，通关后可提交"
                              : "通关前十 · 同分时剩余步数多者优先");
         return ok;

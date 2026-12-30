@@ -72,15 +72,9 @@ class TeamGame final : public Game {
     std::optional<Pair> hint() const override {
         if (s.result != Result::Playing)
             return {};
-        Board copy = s.board;
-        int *test[N];
-        for (int i = 0; i < N; ++i)
-            test[i] = copy[i].data();
-        for (int r = 0; r < N; ++r)
-            for (int c = 0; c < N; ++c)
-                for (Cell v : {Cell{r + 1, c}, Cell{r, c + 1}})
-                    if (v.valid() && Swap(test, r, c, v.r, v.c))
-                        return Pair{{r, c}, v};
+        Cell a, b;
+        if (FindMove(rows, a.r, a.c, b.r, b.c))
+            return Pair{a, b};
         return {};
     }
     // D 的三个道具使用 B 的消除、补位和计分函数，保持关卡分值一致。

@@ -1,5 +1,6 @@
-﻿#include "A.h"
-#include<cstdlib>
+#include "A.h"
+#include <cstdlib>
+#include <utility>
 using namespace std;
 
 // 判断是否存在可以消除的宝石
@@ -90,60 +91,58 @@ bool Isneighbor(int num1_i, int num1_j, int num2_i, int num2_j) {
     return false;
 }
 
-// 交换
-bool Swap(int** graph, int num1_i, int num1_j, int num2_i, int num2_j) {
-    // 检查
-    if (Isnum(num1_i) && Isnum(num1_j) &&
-        Isnum(num2_i) && Isnum(num2_j)) {
-
-        if (Isneighbor(num1_i, num1_j, num2_i, num2_j)) {
-
-            // 交换
-            int temp;
-            temp = graph[num1_i][num1_j];
-            graph[num1_i][num1_j] = graph[num2_i][num2_j];
-            graph[num2_i][num2_j] = temp;
-
-            // 成功
-            if (FindMatch(graph)) {
-                return true;
-            }
-
-            // 失败，还原
-            else {
-                temp = graph[num1_i][num1_j];
-                graph[num1_i][num1_j] = graph[num2_i][num2_j];
-                graph[num2_i][num2_j] = temp;
-            }
+// 稳定棋盘上，新三连必经过一个交换端点。每个方向至多检查两格。
+static bool matchAt(int* const* graph, int r, int c) {
+    int kind = graph[r][c];
+    if (!kind)
+        return false;
+    auto count = [&](int dr, int dc) {
+        int n = 0;
+        for (int i = 1; i <= 2; ++i) {
+            int x = r + i * dr, y = c + i * dc;
+            if (!Isnum(x) || !Isnum(y) || graph[x][y] != kind)
+                break;
+            ++n;
         }
-    }
+        return n;
+    };
+    return count(-1, 0) + count(1, 0) >= 2 || count(0, -1) + count(0, 1) >= 2;
+}
 
+bool Swap(int* const* graph, int r, int c, int x, int y) {
+    if (!Isnum(r) || !Isnum(c) || !Isnum(x) || !Isnum(y) ||
+        !Isneighbor(r, c, x, y) || graph[r][c] == graph[x][y])
+        return false;
+    std::swap(graph[r][c], graph[x][y]);
+    if (matchAt(graph, r, c) || matchAt(graph, x, y))
+        return true;
+    std::swap(graph[r][c], graph[x][y]);
     return false;
 }
-//死局检测
-bool HasMove(int** graph) {
-    int temp;
-    for (int i = 0; i < Max-1; i++) {
-        for (int j = 0; j < Max; j++) {
-            if (Swap(graph, i, j, i + 1, j)) {
-                temp = graph[i][j];
-                graph[i][j] = graph[i + 1][j];
-                graph[i + 1][j] = temp;
-                return true;
-            }
-        }
-    }
-    for (int i = 0; i < Max - 1; i++) {
-        for (int j = 0; j < Max; j++) {
-            if (Swap(graph, j, i, j, i + 1)) {
-                temp = graph[j][i];
-                graph[j][i] = graph[j][i + 1];
-                graph[j][i + 1] = temp;
+
+bool FindMove(int* const* graph, int& r, int& c, int& toR, int& toC) {
+    for (int i = 0; i < Max; ++i) {
+        for (int j = 0; j < Max; ++j) {
+            // 每条无向边只试一次，优先向下，再向右。
+            for (int k = 0; k < 2; ++k) {
+                int x = i + 1 - k, y = j + k;
+                if (!Swap(graph, i, j, x, y))
+                    continue;
+                std::swap(graph[i][j], graph[x][y]);
+                r = i;
+                c = j;
+                toR = x;
+                toC = y;
                 return true;
             }
         }
     }
     return false;
+}
+
+bool HasMove(int** graph) {
+    int r, c, x, y;
+    return FindMove(graph, r, c, x, y);
 }
 
 // 先找直线三连，再在候选格组成的图中进行广度优先搜索。
@@ -205,7 +204,7 @@ void InitGraph(int** graph) {
         }
         bool balanced = true;
         for (int k = 1; k <= Kind; k++) {
-            if (count[k] < 6 || count[k] > 16) {
+            if (count[k] < 6 || count[k] > MaxPerKind) {
                 balanced = false;
                 break;
             }

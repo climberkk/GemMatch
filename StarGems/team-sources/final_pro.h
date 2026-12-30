@@ -6,8 +6,6 @@
 #include <vector>
 
 constexpr int EMPTY = 0;
-// 随机生成宝石
-int randomGem();
 //定义游戏状态
 enum GameState
 {

@@ -61,7 +61,7 @@ static void replay(State before, Pair move, const Turn &t) {
             CHECK(MockGame::matches(p.shown.board) == p.round().clear);
             int value = 0;
             for (auto c : p.round().clear)
-                value += before.target == 630 ? 30 : baseScore[p.shown.board[c.r][c.c]];
+                value += baseScore[p.shown.board[c.r][c.c]];
             CHECK(p.round().points == value * int(p.index + 1));
         }
         if (p.phase == Playback::Rest && p.index + 1 == t.rounds.size() && !t.shuffled) {
@@ -106,7 +106,81 @@ static void games() {
     std::printf("%d turns, %d wins, %d losses\n", total, wins, losses);
 }
 #ifdef STAR_TEAM
+static void boardChecks() {
+    std::srand(2026);
+    Board board{};
+    int *rows[N];
+    for (int i = 0; i < N; ++i)
+        rows[i] = board[i].data();
+    for (int sample = 0; sample < 256; ++sample) {
+        InitGraph(rows);
+        Board original = board;
+        CHECK(MockGame::matches(board).empty());
+        int counts[Kind + 1]{};
+        for (auto &line : board)
+            for (int k : line) {
+                CHECK(k >= 1 && k <= Kind);
+                ++counts[k];
+            }
+        for (int k = 1; k <= Kind; ++k)
+            CHECK(counts[k] >= 6 && counts[k] <= MaxPerKind);
+        bool any = false;
+        for (int r = 0; r < N; ++r)
+            for (int c = 0; c < N; ++c)
+                for (Cell v : {Cell{r+1,c}, Cell{r,c+1}}) {
+                    if (!v.valid())
+                        continue;
+                    Board after = original;
+                    std::swap(after[r][c], after[v.r][v.c]);
+                    bool expected = !MockGame::matches(after).empty();
+                    CHECK(Swap(rows, r, c, v.r, v.c) == expected);
+                    CHECK(board == (expected ? after : original));
+                    board = original;
+                    any |= expected;
+                }
+        CHECK(any && HasMove(rows) && board == original);
+    }
+    for (int r = 0; r < N; ++r)
+        for (int c = 0; c < N; ++c)
+            board[r][c] = 1 + (r + c) % Kind;
+    auto dead = board;
+    CHECK(!HasMove(rows) && board == dead);
+
+    // 8 格列共 256 种空位分布。校验落位顺序、动画事件和补位上限。
+    for (int bits = 0; bits < (1 << N); ++bits) {
+        board = {};
+        std::vector<int> sequence;
+        for (int r = 0; r < N; ++r)
+            if (bits & (1 << r)) {
+                board[r][3] = 1 + r % Kind;
+                sequence.push_back(board[r][3]);
+            }
+        Board replayed = board;
+        RoundEvent e{};
+        drop(rows, e);
+        for (int j = 0; j < e.dropCount; ++j) {
+            auto m = e.dropped[j];
+            CHECK(m.fromCol == 3 && m.toCol == 3 && m.fromRow < m.toRow);
+            CHECK(replayed[m.fromRow][3] == m.type && !replayed[m.toRow][3]);
+            replayed[m.toRow][3] = m.type;
+            replayed[m.fromRow][3] = 0;
+        }
+        CHECK(replayed == board);
+        int first = N - int(sequence.size());
+        for (int r = 0; r < N; ++r)
+            CHECK(board[r][3] == (r < first ? 0 : sequence[r-first]));
+        fill(rows, e);
+        CHECK(e.spawnCount == N * N - int(sequence.size()));
+        int counts[Kind + 1]{};
+        for (auto &line : board)
+            for (int k : line)
+                CHECK(k >= 1 && k <= Kind && ++counts[k] <= MaxPerKind);
+    }
+    std::puts("28672 swap comparisons, dead board and 256 drop patterns passed.");
+}
+
 static void teamChecks(const QString &dir) {
+    boardChecks();
     Board board{};
     int *rows[N];
     bool mark[N][N]{};
@@ -188,6 +262,7 @@ static void teamChecks(const QString &dir) {
     old.write(R"([{"name":"Old","score":900}])");
     old.close();
     CHECK(copy.load(old.fileName(), true) && copy.rows[0].score == 900);
+    CHECK(old.copy(dir + "/scores-level1.json"));
 }
 #endif
 
@@ -288,7 +363,7 @@ class WindowTest {
             w.tick(16);
         }
         CHECK(hit[Playback::Clear] && hit[Playback::Spawn] && hit[Playback::Fall]);
-        CHECK(w.panel == Panel::Result && w.score == 630 && w.anim.shown.steps == 0 &&
+        CHECK(w.panel == Panel::Result && w.score == 330 && w.anim.shown.steps == 0 &&
               w.anim.shown.result == Result::Win);
         capture("result");
         CHECK(w.profile.unlocked() == 1 && w.profile.best[0] == 0);
@@ -339,6 +414,9 @@ class WindowTest {
                 boards->setCurrentIndex(1);
                 CHECK(table->rowCount() == 0);
                 boards->setCurrentIndex(levelCount);
+                CHECK(table->rowCount() == 1 && table->item(0, 1)->text() == "Old");
+                boards->setCurrentIndex(boards->findData(-1));
+                CHECK(boards->currentData().toInt() == -1 && table->isColumnHidden(3));
                 CHECK(table->rowCount() == 1 && table->item(0, 1)->text() == "Old");
                 visited = true;
                 dlg->reject();
@@ -467,6 +545,12 @@ int main(int argc, char **argv) {
     auto pair = *demo.hint();
     auto turn = demo.swap(pair.first, pair.second);
     CHECK(turn.rounds.size() == 3);
+    CHECK(turn.rounds[0].points == 30 && turn.rounds[1].points == 60 && turn.rounds[2].points == 240);
+    CHECK(gems::MockGame::matches(turn.finalState.board).empty());
+#ifdef STAR_TEAM
+    for (const auto &round : turn.rounds)
+        CHECK(round.groups == 1);
+#endif
     gems::replay(state, pair, turn);
     gems::WindowTest::run();
     std::puts("All checks passed");

@@ -2,6 +2,9 @@
 #include "../common/Campaign.h"
 #include <algorithm>
 #include <cmath>
+#ifdef STAR_TEAM
+#include "A.h"
+#endif
 
 namespace gems {
 namespace {
@@ -15,9 +18,7 @@ constexpr Board demoBoard{{{1, 3, 5, 2, 1, 3, 4, 5},
                            {3, 3, 5, 2, 2, 3, 4, 1},
                            {6, 2, 2, 3, 3, 1, 2, 4}}};
 
-// 演示脚本独立于匹配算法。逐列自下而上提供新宝石。
-const std::array<std::vector<Cell>, 3> clears{
-    {{{4, 2}, {4, 3}, {4, 4}}, {{3, 2}, {4, 2}, {5, 2}}, {{5, 0}, {5, 1}, {5, 2}, {5, 3}}}};
+// 固定补位顺序便于复现。每轮消除位置与分数由棋盘实时计算。
 const std::array<std::vector<int>, 3> fills{{{2, 3, 4}, {4, 6, 2}, {1, 1, 6, 5}}};
 } // namespace
 
@@ -80,7 +81,7 @@ State MockGame::start(int level) {
     if (fixed) {
         s.board = demoBoard;
         s.steps = 1;
-        s.target = 630;
+        s.target = 3 * baseScore[1] + 2 * 3 * baseScore[3] + 3 * 4 * baseScore[6];
     } else {
         const auto spec = levelInfo(level);
         s.steps = spec.steps;
@@ -101,13 +102,26 @@ Turn MockGame::swap(Cell a, Cell b) {
     std::swap(board[a.r][a.c], board[b.r][b.c]);
     for (int i = 0;; ++i) {
         Round round;
-        if (fixed && i == int(clears.size()))
-            break;
-        round.clear = fixed ? clears[i] : matches(board);
+#ifdef STAR_TEAM
+        if (fixed) {
+            int *rows[N];
+            bool marked[N][N]{}, *mask[N];
+            for (int r = 0; r < N; ++r) {
+                rows[r] = board[r].data();
+                mask[r] = marked[r];
+            }
+            round.groups = FindGroups(rows, mask);
+            for (int r = 0; r < N; ++r)
+                for (int c = 0; c < N; ++c)
+                    if (marked[r][c])
+                        round.clear.push_back({r, c});
+        } else
+#endif
+            round.clear = matches(board);
         if (round.clear.empty())
             break;
         for (auto p : round.clear)
-            round.points += (fixed ? 30 : baseScore[board[p.r][p.c]]) * (i + 1);
+            round.points += baseScore[board[p.r][p.c]] * (i + 1);
         s.score += round.points;
         for (auto p : round.clear)
             board[p.r][p.c] = 0;
@@ -125,7 +139,7 @@ Turn MockGame::swap(Cell a, Cell b) {
                 --dest;
             }
             for (int r = dest; r >= 0; --r) {
-                int k = fixed ? fills[i].at(next++) : gem();
+                int k = fixed && i < int(fills.size()) ? fills[i].at(next++) : gem();
                 board[r][c] = k;
                 round.spawn.push_back({{r - dest - 1, c}, {r, c}, k});
             }

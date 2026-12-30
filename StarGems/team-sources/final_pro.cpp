@@ -15,40 +15,33 @@ void eliminate(int** graph, bool mark[Max][Max], RoundEvent& event){
         }
     }
 }
-//宝石下落算法
-void drop(int **graph, RoundEvent& event){
+// 每列从底向上压实，读写指针保持相对顺序。只记录实际发生的移动。
+void drop(int** graph, RoundEvent& event) {
     event.dropCount = 0;
-//先从最后一行遍历棋盘
-    for(int i=Max-1;i>=0;i--){
-        for(int j=0;j<Max;j++){
-            //如果找到为空的棋子，就将它同一列的上一个宝石挪下来，并将上一个棋子的位置设为空
-            if(graph[i][j]==EMPTY){
-                int row=i-1;
-                //寻找不为空的宝石
-                while(row >= 0 && graph[row][j] == EMPTY){
-                    row--;
-                }
-                //判断row的大小防止数组越界
-                if(row>=0){
-                // 从 (row, j) 下落到 (i, j)，列号不变
-                int k = event.dropCount;
-                event.dropped[k] = {row, j, i, j, graph[row][j]};
-                event.dropCount++;
-
-                graph[i][j]=graph[row][j];
-                graph[row][j]=0;
-                }
-
+    for (int c = 0; c < Max; ++c) {
+        int dest = Max - 1;
+        for (int r = Max - 1; r >= 0; --r) {
+            int kind = graph[r][c];
+            if (kind == EMPTY)
+                continue;
+            if (r != dest) {
+                event.dropped[event.dropCount++] = {r, c, dest, c, kind};
+                graph[dest][c] = kind;
+                graph[r][c] = EMPTY;
             }
-
+            --dest;
         }
     }
-
 }
-// 随机生成1~6号宝石
-int randomGem()
-{
-    return rand() % Kind + 1;
+
+// 在未达数量上限的种类中随机选择，仍然允许补位产生新连锁。
+static int randomGem(const int count[]) {
+    static_assert(Kind * MaxPerKind >= Max * Max);
+    int choices[Kind], size = 0;
+    for (int k = 1; k <= Kind; ++k)
+        if (count[k] < MaxPerKind)
+            choices[size++] = k;
+    return choices[rand() % size];
 }
 
 // 宝石补位算法
@@ -59,6 +52,7 @@ void fill(int** graph, RoundEvent& event)
 
     // 记录每一列的空位数量
     int emptyCount[Max] = {};
+    int count[Kind + 1] = {};
 
     // 统计每一列的空位数量
     for(int i = 0; i < Max; i++)
@@ -68,6 +62,8 @@ void fill(int** graph, RoundEvent& event)
             if(graph[i][j] == EMPTY)
             {
                 emptyCount[j]++;
+            } else {
+                ++count[graph[i][j]];
             }
         }
     }
@@ -80,7 +76,8 @@ void fill(int** graph, RoundEvent& event)
             // 如果当前位置为空，则随机生成宝石
             if(graph[i][j] == EMPTY)
             {
-                graph[i][j] = randomGem();
+                graph[i][j] = randomGem(count);
+                ++count[graph[i][j]];
 
                 // 记录新生成宝石的移动信息
                 int k = event.spawnCount;
