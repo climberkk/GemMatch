@@ -127,6 +127,7 @@ class WindowTest {
         for (int i = 1; i <= 6; ++i)
             CHECK(!w.stones[i].isNull());
         CHECK(!w.sky.isNull());
+        CHECK(w.sky.width() == 2560); // 验证 JPEG 插件实际解码了实景背景。
         for (auto name : {"tap", "swap", "back", "clear", "chain", "land", "win", "lose", "lake"})
             CHECK(QFile(QString(":/art/%1.wav").arg(name)).size() > 1000);
         CHECK(w.page == Page::Home);

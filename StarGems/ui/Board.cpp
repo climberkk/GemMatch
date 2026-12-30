@@ -1,6 +1,7 @@
 #include "GameWindow.h"
 #include "Art.h"
 #include "Layout.h"
+#include <QImageReader>
 #include <algorithm>
 
 namespace gems {
@@ -8,8 +9,12 @@ using namespace art;
 using namespace layout;
 
 void GameWindow::loadArt() {
-    sky.load(":/art/night.png");
-    QImage atlas(":/art/gems.png");
+    QImageReader photo(":/art/stellisee.jpg");
+    photo.setScaledSize(photo.size().scaled(2560, 1600, Qt::KeepAspectRatio));
+    sky = QPixmap::fromImage(photo.read());
+    if (sky.isNull()) // 未部署 JPEG 插件时保留原有插画。
+        sky.load(":/art/night.png");
+    QImage atlas(":/art/animals.png");
     int w = atlas.width() / 3, h = atlas.height() / 2;
     for (int i = 0; i < 6; ++i) {
         // 一张透明纹理图含六个独立方格。载入时缓存，避免每帧解码。
@@ -25,8 +30,12 @@ void GameWindow::loadArt() {
 void GameWindow::drawGem(QPainter &p, int gem, QPointF c, double scale, double shine) {
     if (!gem || scale < .01)
         return;
-    static constexpr double sizes[] = {0, 96, 96, 96, 96, 95, 95};
-    double d = sizes[gem] * scale;
+    // 每格 90，给选中时的放大、发光边框和消除弹跳留出空间。
+    static constexpr double sizes[] = {0, 78, 80, 78, 76, 77, 77};
+    const double d = sizes[gem] * scale;
+    // 各头像在图集方格中的视觉中心有少许偏差，按原始 512 像素换算。
+    static const QPointF offsets[] = {{}, {10, 23}, {0, 24}, {-11, 8}, {9, 8}, {-1, 0}, {-7, 1}};
+    c -= offsets[gem] * (d / 512.);
     QRectF r(c.x() - d / 2, c.y() - d / 2, d, d);
     p.drawPixmap(r, stones[gem], stones[gem].rect());
     if (shine >= 0 && shine <= 1) {
@@ -35,7 +44,7 @@ void GameWindow::drawGem(QPainter &p, int gem, QPointF c, double scale, double s
         p.rotate(28);
         p.setClipRect(QRectF((shine - .5) * d * 1.6 - 6, -d, 12, d));
         p.rotate(-28);
-        p.setOpacity(.32);
+        p.setOpacity(.14);
         p.drawPixmap(r.translated(-c), shines[gem], shines[gem].rect());
         p.restore();
     }
@@ -152,7 +161,7 @@ void GameWindow::drawBoard(QPainter &p) {
         text(p, box,
              armed             ? "点击爆破中心，按 Esc 取消"
              : messageTime > 0 ? message
-                               : QString("交换两颗高亮宝石，或按空格演示"),
+                               : QString("交换高亮的小动物，或按空格演示"),
              17, light);
         p.restore();
     }

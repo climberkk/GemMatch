@@ -34,6 +34,10 @@ void orbit(QPainter &p, QPointF c, int rad, double time) {
 } // namespace
 void GameWindow::drawMenu(QPainter &p) {
     p.save();
+    p.save();
+    p.translate(268, 313);
+    p.scale(.81, .81);
+    p.translate(-320, -350);
     glow(p, {320, 350}, 295, QColor(6, 10, 52, 205));
     glow(p, {322, 352}, 176, QColor(84, 164, 255, 140));
     orbit(p, {320, 350}, 163, seconds * .42);
@@ -54,19 +58,20 @@ void GameWindow::drawMenu(QPainter &p) {
     }
     double bob = std::sin(seconds * 1.65) * 7;
     drawGem(p, 3, {320, 350 + bob}, 2.66, std::fmod(seconds, 4.) / .95);
-    star(p, {385, 313 + bob}, 16 + std::sin(seconds * 2) * 7);
-    star(p, {262, 390 + bob}, 10);
+    star(p, {416, 295 + bob}, 16 + std::sin(seconds * 2) * 7);
+    star(p, {224, 405 + bob}, 10);
     for (int i = 0; i < 26; i++) {
         double a = i * 2.39, r = 206 + 28 * std::sin(i * 3.71);
         star(p, {320 + r * std::cos(a), 350 + r * std::sin(a)}, 3 + 2 * std::sin(2 * seconds + i), gold);
     }
+    p.restore();
     double fade = std::min(1., entrance / .65);
     p.save();
     p.setOpacity(.3 + .7 * fade);
     p.translate(0, 22 * std::pow(1 - fade, 2));
     divider(p, {857, 106}, 316);
     text(p, {575, 132, 564, 115}, "星夜鎏金", 112, metal(-92, 0), "STKaiti", true, 5);
-    text(p, {640, 257, 434, 37}, "宝 石 消 除", 22, gold, "STZhongsong", false, 5);
+    text(p, {640, 257, 434, 37}, "萌 兽 消 除", 22, gold, "STZhongsong", false, 5);
     p.restore();
     auto btn = [&](QRectF r, QString label, bool accent = false) {
         bool hot = r.contains(mouse);
@@ -93,7 +98,6 @@ void GameWindow::drawMenu(QPainter &p) {
 }
 void GameWindow::drawMap(QPainter &p) {
     p.save();
-    p.fillRect(QRectF(0, 0, 1200, 800), QColor(2, 5, 28, 73));
     button(p, nav::back, "返回主菜单", nav::back.contains(mouse));
     text(p, {351, 37, 498, 77}, "关卡选择", 57, light, "STZhongsong", false, 6);
     divider(p, {600, 142}, 391);

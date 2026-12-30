@@ -53,6 +53,9 @@ class GameWindow : public QWidget {
     Cell selected, hover;
     QPointF mouse{-1, -1};
     QPixmap sky, stones[7], shines[7];
+    QPixmap backdrop;
+    Page backdropPage = Page::Home;
+    void drawBackdrop(QPainter &p);
     QTimer timer;
     QElapsedTimer clock;
     double seconds = 0, score = 0, shake = 0, hintTime = 0, messageTime = 0;

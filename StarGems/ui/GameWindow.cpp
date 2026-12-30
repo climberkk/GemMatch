@@ -109,7 +109,7 @@ void GameWindow::transition(Playback::Phase previous) {
         sound.play(Sound::Land);
     if (anim.phase == P::Idle) {
         if (previous == P::Return)
-            toast(demo ? "请交换标记的两颗宝石" : "未形成三连，步数不变");
+            toast(demo ? "请交换标记的两只小动物" : "未形成三连，步数不变");
         if (previous == P::Shuffle)
             toast(manualShuffle ? "棋盘已刷新" : "无可用交换，已重新排布");
         manualShuffle = false;
@@ -162,12 +162,49 @@ QTransform GameWindow::view() const {
     return m;
 }
 
+void GameWindow::drawBackdrop(QPainter &p) {
+    // 缓存当前页面的实景与遮光层，逐帧只需绘制动画。
+    const qreal dpr = devicePixelRatioF();
+    const QSize pixels = size() * dpr;
+    if (backdrop.size() != pixels || backdrop.devicePixelRatio() != dpr || backdropPage != page) {
+        backdrop = QPixmap(pixels);
+        backdrop.setDevicePixelRatio(dpr);
+        backdropPage = page;
+        backdrop.fill(QColor("#03091e"));
+        QPainter bg(&backdrop);
+        bg.setRenderHint(QPainter::SmoothPixmapTransform);
+        const QSizeF cover = QSizeF(sky.size()).scaled(size(), Qt::KeepAspectRatioByExpanding);
+        QRectF target(QPointF(), cover);
+        target.moveCenter(QRectF(rect()).center());
+        bg.drawPixmap(target, sky, QRectF(sky.rect()));
+        // 菜单的标题在右侧，游戏的信息栏在左侧，尽量保留山峰和倒影。
+        const QTransform layout = view();
+        QLinearGradient shade(layout.map(QPointF(0, 0)), layout.map(QPointF(W, 0)));
+        if (page == Page::Home) {
+            shade.setColorAt(0, QColor(3, 10, 39, 65));
+            shade.setColorAt(.37, QColor(3, 10, 39, 12));
+            shade.setColorAt(.57, QColor(3, 10, 39, 168));
+            shade.setColorAt(1, QColor(3, 10, 39, 174));
+        } else if (page == Page::Play) {
+            shade.setColorAt(0, QColor(3, 10, 39, 125));
+            shade.setColorAt(.28, QColor(3, 10, 39, 144));
+            shade.setColorAt(.4, QColor(3, 10, 39, 54));
+        } else {
+            shade.setFinalStop(layout.map(QPointF(0, H)));
+            shade.setColorAt(0, QColor(3, 10, 39, 142));
+            shade.setColorAt(.28, QColor(3, 10, 39, 52));
+            shade.setColorAt(.75, QColor(3, 10, 39, 145));
+        }
+        bg.fillRect(rect(), shade);
+    }
+    p.drawPixmap(0, 0, backdrop);
+}
+
 void GameWindow::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    p.fillRect(rect(), QColor("#03091e"));
+    drawBackdrop(p);
     p.setTransform(view());
-    p.drawPixmap(0, 0, 1200, 800, sky);
     Effects::sky(p, seconds);
     if (page == Page::Home)
         drawMenu(p);
