@@ -18,3 +18,6 @@ bool Isneighbor(int num1_i, int num1_j, int num2_i, int num2_j);
 bool Swap(int** graph, int num1_i, int num1_j, int num2_i, int num2_j);
 // 检测是否还有有效交换，返回时棋盘不变。
 bool HasMove(int** graph);
+
+// 输出全部可消除位置，返回同色、上下左右相连的消除组合数。
+int FindGroups(int** graph, bool** mark);

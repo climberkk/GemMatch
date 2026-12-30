@@ -146,13 +146,72 @@ bool HasMove(int** graph) {
     return false;
 }
 
-// 初始化棋盘
+// 先找直线三连，再在候选格组成的图中进行广度优先搜索。
+int FindGroups(int** graph, bool** mark) {
+    bool matched[Max][Max];
+    bool* rows[Max];
+    for (int i = 0; i < Max; i++) {
+        rows[i] = matched[i];
+        for (int j = 0; j < Max; j++) {
+            mark[i][j] = false;
+        }
+    }
+    if (!FindMatch(graph, rows)) {
+        return 0;
+    }
+
+    struct Position {
+        int row, col;
+    };
+    Position queue[Max * Max];
+    const int dr[4] = {-1, 1, 0, 0};
+    const int dc[4] = {0, 0, -1, 1};
+    int groups = 0;
+    for (int i = 0; i < Max; i++) {
+        for (int j = 0; j < Max; j++) {
+            if (!matched[i][j] || mark[i][j]) {
+                continue;
+            }
+            groups++;
+            int front = 0, rear = 0;
+            queue[rear++] = {i, j};
+            mark[i][j] = true;
+            while (front < rear) {
+                Position p = queue[front++];
+                for (int k = 0; k < 4; k++) {
+                    int r = p.row + dr[k];
+                    int c = p.col + dc[k];
+                    if (Isnum(r) && Isnum(c) && matched[r][c] &&
+                        !mark[r][c] && graph[r][c] == graph[i][j]) {
+                        mark[r][c] = true;
+                        queue[rear++] = {r, c};
+                    }
+                }
+            }
+        }
+    }
+    return groups;
+}
+
+// 初始棋盘每种宝石至少 6 颗，最多 16 颗。
 void InitGraph(int** graph) {
-    do {
+    while (true) {
+        int count[Kind + 1] = {};
         for (int i = 0; i < Max; i++) {
             for (int j = 0; j < Max; j++) {
                 graph[i][j] = rand() % Kind + 1;
+                count[graph[i][j]]++;
             }
         }
-    } while (FindMatch(graph) || !HasMove(graph));
+        bool balanced = true;
+        for (int k = 1; k <= Kind; k++) {
+            if (count[k] < 6 || count[k] > 16) {
+                balanced = false;
+                break;
+            }
+        }
+        if (balanced && !FindMatch(graph) && HasMove(graph)) {
+            return;
+        }
+    }
 }
